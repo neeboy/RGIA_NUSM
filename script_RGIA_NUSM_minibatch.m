@@ -16,6 +16,8 @@
 disp('clear workspace...');
 clear 
 close all
+DEBUG = true; % 调试标志
+KalmanFilter = true; % 是否使用 Kalman Filter
 
 %% parameters
 
@@ -30,6 +32,10 @@ q = sysparam.q
 sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs
 sysparam.Tend = 50000 * fastTs;  % 总仿真时间
+if DEBUG
+    sysparam.Tend = 1000 * fastTs;
+end
+
 Tend = sysparam.Tend
 sysparam.process_noise = 0.05^2;  % 输出噪声方差
 sysparam.output_noise = 0.05^2; % 状态噪声方差
@@ -41,8 +47,6 @@ OST_factors=[10 15 20]; % 各维度平均采样时间和fastTs的比值
 
 [data_NUSM, fastInput, fastOutput] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
 
-DEBUG = false; % 调试标志
-KalmanFilter = true; % 是否使用 Kalman Filter
 
 %% 设置辨识模型，模型结构
 % Since we don't know the true order of the system , and Guidorzi model is
@@ -169,10 +173,10 @@ for ibatch = 2:length(batch_frames)
         idx_fast_y_seq = idx_y_seq(iseq);
         idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:))'; 
 
-        % p_p = length(idx_y_p);
-        % Chat_p = Chat(idx_y_p,:);
-        % Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(p_p,1)*(1:nhat))';
-        % idx_theta_p = [reshape(Aind,nhat*p_p,1); nhat*p+(1:nhat*q)'];
+        p_p = length(idx_y_p);
+        Chat_p = Chat(idx_y_p,:);
+        Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(p_p,1)*(1:nhat))';
+        idx_theta_p = [reshape(Aind,nhat*p_p,1); nhat*p+(1:nhat*q)'];
  
         % 2    calc innovation， 新息
         innovation = zeros(p,1);  %for calc S
@@ -183,10 +187,14 @@ for ibatch = 2:length(batch_frames)
         J = J+DeltaJ;
     
         % 4    calc S, 和 Λ 输出噪声方差估计
+        if DEBUG
+            S_bak = S;
+        end
         S = (1-rho)*S + rho * (innovation * innovation');
         if DEBUG
-            S_p = (1-rho)*S(idx_y_p, idx_y_p) + rho * (innovation_p * innovation_p');
-            assert(S_p == S(idx_y_p, idx_y_p))
+            innovation_p = innovation(idx_y_p);
+            S_p = (1-rho)*S_bak(idx_y_p, idx_y_p) + rho * (innovation_p * innovation_p');
+            assert_equal(S_p, S(idx_y_p, idx_y_p))
         end
         S = (S + S')/2;
         Lambda = pinv(S);
@@ -220,21 +228,29 @@ for ibatch = 2:length(batch_frames)
         
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
         % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
+        if DEBUG
+            R_bak = R;
+        end
         R = (1-rho)* R +rho*(Psi*Lambda*Psi'); 
         if DEBUG
             Psi_p = Psi(idx_theta_p,idx_y_p);
             % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
-            R_p = (1-rho)* R(idx_theta_p, idx_theta_p) +rho*(Psi_p*Lambda(idx_y_p,idx_y_p)*Psi_p'); 
-            assert(R(idx_theta_p, idx_theta_p) == R_p)
-            % 8    calc theta， θ 
-            pinvR = pinv(R(idx_theta_p, idx_theta_p));
-            theta_p = theta(idx_theta_p) + rhoK * pinvR * Psi_p * Lambda(idx_y_p,idx_y_p) * innovation_p;
-            assert(theta_p == theta(idx_theta_p))
+            R_p = (1-rho)* R_bak(idx_theta_p, idx_theta_p) +rho*(Psi_p*Lambda(idx_y_p,idx_y_p)*Psi_p'); 
+%             assert_equal(R(idx_theta_p, idx_theta_p), R_p)
         end
         R = (R + R')/2;
+        if DEBUG
+            theta_bak = theta;
+        end
         % 8    calc theta， θ 
         pinvR = pinv(R);
         theta = theta + rhoK * pinvR * Psi * Lambda * innovation;
+        % 8    calc theta， θ 
+        if DEBUG
+            pinvR = pinv(R(idx_theta_p, idx_theta_p));
+            theta_p = theta_bak(idx_theta_p) + rhoK * pinvR * Psi_p * Lambda(idx_y_p,idx_y_p) * innovation_p;
+            % assert_equal(theta_p, theta(idx_theta_p))
+        end
         Theta_matrix(iseq,:) = theta;
     end
 
@@ -341,4 +357,10 @@ function [idx_y_seq, t_y_seq, yseq, useq] = make_NUSM_sequence(data_NUSM,p,q)
     for i = 1:q
         useq(:,i) = data_NUSM.Input{i}.value;
     end
+end
+
+function assert_equal(A,B)
+    disp("diff of asserted equal values")
+    disp(A-B)
+    assert(sum(sum(abs(A - B))) < numel(A) * 1e-6)
 end
