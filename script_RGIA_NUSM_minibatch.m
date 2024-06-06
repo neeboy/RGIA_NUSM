@@ -16,8 +16,8 @@
 disp('clear workspace...');
 clear 
 close all
-DEBUG = true; % 调试标志
-KalmanFilter = true; % 是否使用 Kalman Filter
+DEBUG = false; % 调试标志
+KalmanFilter = true; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 
 %% parameters
 
@@ -31,7 +31,7 @@ sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q
 sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs
-sysparam.Tend = 50000 * fastTs;  % 总仿真时间
+sysparam.Tend = 30000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
@@ -57,7 +57,7 @@ OST_factors=[10 15 20]; % 各维度平均采样时间和fastTs的比值
 ni = 1;
 nhat = ni*p;
 SI = ni*ones(1,p);  %% structure index;
-                             %initialize state space parameter ABCD 
+                    %initialize state space parameter ABCD 
 [theta, Ahat, Bhat, Chat, Dhat]  = initial_identmodel(p,q,nhat,SI);
 theta(end-p*q+1:end) = [];  %% D 为 0, C 为常数
 lentheta = (p+q)*nhat;  
@@ -76,8 +76,8 @@ Lambda = eye(p); % inv(S)
 
 rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 rhoK = 0.005; % θ的递推，这个大了参数偏差比较大
-% cvf = 3*10^-4;
-% cvf = 0; % 收敛因子（ = 1-遗忘因子）
+              % cvf = 3*10^-4;
+              % cvf = 0; % 收敛因子（ = 1-遗忘因子）
 
 %% t_y_seq: make_time_seq from data_NUSM with point having y sampled
 % t_y_seq 是有输出采样的点时刻的序列，也是递推序列
@@ -89,16 +89,18 @@ disp('开始递推...');
 x_preds = zeros(length(t_y_seq),nhat);
 x_hats = zeros(length(t_y_seq),nhat);
 y_preds = zeros(length(t_y_seq),p);
-K = zeros(lentheta,1);  % 参数更新增益系数
-KG = zeros(nhat,p); % Kalman Gain
-Psi = zeros(lentheta,p); % Ψ 是 估计值yhat对θ一阶导 Jacobi矩阵的近似       
-Dtheta_X_matrix = zeros(length(t_y_seq), 2*lentheta*nhat); % D_θ Y 和 D_θ X， 这两个是辅助模型的Y和X
+% Kalman Gain
+KG = zeros(nhat,p); 
+% Ψ 是 估计值yhat对θ一阶导 Jacobi矩阵的近似
+Psi = zeros(lentheta,p); 
+% D_θ Y 和 D_θ X， 这两个是辅助模型的Y和X
+Dtheta_X_matrix = zeros(length(t_y_seq), 2*lentheta*nhat); 
 Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-batchsize = 10;
+batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
 
@@ -112,7 +114,7 @@ for ibatch = 2:length(batch_frames)
     batch_begin = batch_frames(ibatch-1);
     batch_end = batch_frames(ibatch);
     idx_y_simu_batch = batch_begin:batch_end;
-    idx_ux_simu_batch = idx_y_seq(batch_begin):idx_y_seq(batch_end);  % t 开始于0，matlab index开始于1
+    idx_ux_simu_batch = idx_y_seq(batch_begin):idx_y_seq(batch_end);  
 
     % ===>1.5 calc index for states iteration
     % 输入数据
@@ -137,12 +139,17 @@ for ibatch = 2:length(batch_frames)
     end
     identmodel = ss(Ahat,Bhat,Chat,Dhat);
 
-    % 状态和输出的仿真（预报值）    
+    %% 状态和输出的仿真（预报值）    
     if KalmanFilter
         init_x = x_hats(batch_begin,:)';
     else
         init_x = x_preds(batch_begin,:)';
     end
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % y_p(k) = C_p e^{A_p ΔT{k}) x_p(k-1) + C_p \int e^{A_p ΔT{k}) B_p u_p(τ) d(τ) (I.6)
+    % 12    calc x(t+Δ,t+Δ)
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % \hat{x}_p(k) = \tilde{x}_p(k) + K_p(k) \tilde{y}(k)                   (II.4)
     [y_preds__, ~, x_preds__] = lsim(identmodel,Ut,relative_time_batch,init_x,'zoh');  
 
     x_preds(idx_y_pred_batch,:) = x_preds__(rel_idx_ux_pred_batch, :);
@@ -153,7 +160,7 @@ for ibatch = 2:length(batch_frames)
     % D_θ X = [ D_θ x_1; D_θ x_2; ... ; D_θ x_2]
     % D_θ x_i = [ x ; D_θ_i x]
     Dtheta_X_previous = Dtheta_X_matrix(batch_begin,:)';
-    Dtheta_Xs_previous_reshape = reshape(Dtheta_X_previous,2*nhat,lentheta);  %% problem may be here!  2008 4 18
+    Dtheta_Xs_previous_reshape = reshape(Dtheta_X_previous,2*nhat,lentheta); 
     if KalmanFilter
         for ii = 1:length(theta)
             Dtheta_Xs_previous_reshape(1:nhat,ii) = x_hats(batch_begin,:)';
@@ -164,6 +171,9 @@ for ibatch = 2:length(batch_frames)
     %% 计算 Ψ的预报值，基于D_θ X
     % 5    calc Psi and D_θ X,   Ψ，y估计值对θ一阶导 Jacobi矩阵的近似
     %                            和 D_θ X， 这两个是辅助模型的Y和X
+    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % Ψ_p(k) = \bar{C}_p e^{\bar{A}_p ΔT{k}) +
+    %          \bar{C}_p int e^{\bar{A}_p ΔT{k}) \bar{B}_p u_p (τ) d(τ)            (I.7)
     [~, Dtheta_y__, Dtheta_X__,DtA,DtB,DtC,DtD] = calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,Ut,relative_time_batch,p,q,nhat,ni);
     Dtheta_X_matrix(idx_y_pred_batch,:) = Dtheta_X__(rel_idx_ux_pred_batch, :);
     Dtheta_Y_matrix(idx_y_pred_batch,:) = Dtheta_y__(rel_idx_ux_pred_batch, :);
@@ -177,16 +187,42 @@ for ibatch = 2:length(batch_frames)
         Chat_p = Chat(idx_y_p,:);
         Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(p_p,1)*(1:nhat))';
         idx_theta_p = [reshape(Aind,nhat*p_p,1); nhat*p+(1:nhat*q)'];
- 
+        
         % 2    calc innovation， 新息
+        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+        % \tilde{y}_p(k) = y(k) - \hat{y}(k|θ(k-1))                                (I.0)
         innovation = zeros(p,1);  %for calc S
         innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
 
         % 3    calc J，代价函数
         DeltaJ =  innovation'*Lambda*innovation;
         J = J+DeltaJ;
-    
+
+        Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
+        % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
+        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+        % R_p(k) = R_p(k-1) + ρ * [Ψ_p(k) * Λ_p(k) Ψ_p^T(k) - S_p(k-1)]            (I.4)
+        if DEBUG
+            R_bak = R;
+        end
+        R = (1-rho)* R +rho*(Psi*Lambda*Psi'); 
+        Psi_p = Psi(idx_theta_p,idx_y_p);
+        %         if DEBUG
+        %             % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
+        %             R_p = (1-rho)* R_bak(idx_theta_p, idx_theta_p) +rho*(Psi_p*Lambda(idx_y_p,idx_y_p)*Psi_p'); 
+        % %             assert_equal(R(idx_theta_p, idx_theta_p), R_p)
+        %         end
+        R = (R + R')/2;
+        if DEBUG
+            theta_bak = theta;
+        end
+        % 8    calc theta， θ 
+        invR = pinv(R);
+
+        %% 算法(I)公式要倒着执行 （除了I.0）
         % 4    calc S, 和 Λ 输出噪声方差估计
+        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+        % S_p(k) = S_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.3)
         if DEBUG
             S_bak = S;
         end
@@ -203,52 +239,45 @@ for ibatch = 2:length(batch_frames)
         % Kalman滤波器重新估计x和P
         if KalmanFilter
             % 10   calc P(t+Δ,t)
+            %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+            % P_pred_p(k) = e^{A_p ΔT{k}) P_p(k-1) e^{A_p^T ΔT{k}) + Q              (II.1)
             Delta = t_y_seq(iseq) - t_y_seq(batch_begin);
             eAd = expm(Ahat*Delta);
             P_pred = eAd*P*eAd'+Q;
             P_pred = (P_pred + P_pred')/2;
-    
-            % 11   calc KG
-            TMP = Chat*P_pred*Chat'+S;
-            TMP = (TMP + TMP')/2;
             
-            KG = P_pred*Chat*pinv(TMP);
-    
+            % 11   calc KG
+            %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+            % K_p(k) = P_pred_p(k) C_p^T(k)(C_p(k) P_pred_p(k-1) C_p^T(k) + S)^{-1} (II.2)
+            TMP = Chat*P_pred*Chat'+S;
+            TMP = (TMP + TMP')/2;            
+            KG = P_pred*Chat'*pinv(TMP);
+            
+            % 如果去除滤波器
+            % 13    calc P(t+Δ,t+Δ)
+            %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+            % P_p(k) = (I - K_p(k)C_p(k))P_pred_p(k)                                (II.3)
+            P = (eye(nhat)-KG*Chat)*P_pred;
+            P = (P+P')/2;
+
             % 12    calc x(t+Δ,t+Δ)
+            %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+            % \hat{x}_p(k) = \tilde{x}_p(k) + K_p(k) \tilde{y}(k)                   (II.4)
             x_pred = x_preds(iseq,:)';
             x_hat = x_pred+KG*innovation;
             x_hats(iseq,:) = x_hat';
-    
-            % 如果去除滤波器
-            % 13    calc P(t+Δ,t+Δ)
-            P = (eye(nhat)-KG*Chat)*P_pred;
-            P = (P+P')/2;
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         
-        Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
-        % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
+        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+        % K_p(k) = P_p(k-1) Ψ_p(k-1)S^{-1}_p(k-1)                                  (I.2)
+        %             --> Lambda = S^{-1)
+        % θ(k) = θ(k-1) + K_p * innovation_p(k)                                    (I.1)
+        theta = theta + rhoK * invR * Psi * Lambda * innovation;  
         if DEBUG
-            R_bak = R;
-        end
-        R = (1-rho)* R +rho*(Psi*Lambda*Psi'); 
-        if DEBUG
-            Psi_p = Psi(idx_theta_p,idx_y_p);
-            % 6    calc R，计算R，输出估计值对θ二阶导Hessian矩阵的近似
-            R_p = (1-rho)* R_bak(idx_theta_p, idx_theta_p) +rho*(Psi_p*Lambda(idx_y_p,idx_y_p)*Psi_p'); 
-%             assert_equal(R(idx_theta_p, idx_theta_p), R_p)
-        end
-        R = (R + R')/2;
-        if DEBUG
-            theta_bak = theta;
-        end
-        % 8    calc theta， θ 
-        pinvR = pinv(R);
-        theta = theta + rhoK * pinvR * Psi * Lambda * innovation;
-        % 8    calc theta， θ 
-        if DEBUG
-            pinvR = pinv(R(idx_theta_p, idx_theta_p));
-            theta_p = theta_bak(idx_theta_p) + rhoK * pinvR * Psi_p * Lambda(idx_y_p,idx_y_p) * innovation_p;
+            invR__ = pinv(R);
+            invR_p = invR__(idx_theta_p, idx_theta_p);
+            theta_p = theta_bak(idx_theta_p) + rhoK * invR_p * Psi_p * Lambda(idx_y_p,idx_y_p) * innovation_p;
             % assert_equal(theta_p, theta(idx_theta_p))
         end
         Theta_matrix(iseq,:) = theta;
