@@ -3,7 +3,7 @@ function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(D
 %% the outputs being sampled at this moment.
 
 lentheta=(p+q)*nhat;
-    
+
 %% calcDtheta_A
 for j=1:lentheta
     pjA=Ahat;
@@ -16,7 +16,7 @@ for j=1:lentheta
             icolumn=nhat;
         end
         pjA(nhat+(irow-1)*ni+1,icolumn)=1;
-    end        
+    end
     if j==1
         Dtheta_A=pjA;
     else
@@ -36,7 +36,7 @@ for j=1:lentheta
             icolumn=q;
         end
         pjB(nhat+(irow-1)*ni+1,icolumn)=1;
-    end        
+    end
     if j==1
         Dtheta_B=pjB;
     else
@@ -59,7 +59,9 @@ end
 
 Dtheta_D=zeros(p*lentheta,q);
 
+aux_model = ss(Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D);
+
 %% calc Dtheta_y;%%Dtheta_C*e^Dtheta_A*Dtheta_X_previous+integrate(Dtheta_A*Dtheta_B*u)Dtheta_+Dtheta_D*u;
-[Dtheta_y,Dtheta_Xs]=lsim(Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D,Ut,Tu,Dtheta_X_previous);
+[Dtheta_y, ~, Dtheta_Xs]=lsim(aux_model,Ut,Tu,Dtheta_X_previous);
 Psi=reshape(Dtheta_y(end,:)',lentheta,p);
 % Dtheta_X=Dtheta_Xs(end,:)';
