@@ -1,16 +1,29 @@
-function plot_output_error(data_NUSM, yhatvec)
+function plot_output_error(data_NUSM, yhatvec,KF, DS_type)
     figure
-    axis([118,151,-4,4])
     hold on
+ 
 
-    plot(data_NUSM.Output{1}.time,data_NUSM.Output{1}.value,'r');
-
-    index1 = round(data_NUSM.Output{1}.time/data_NUSM.fastTs)+1;
-
-    plot(data_NUSM.Output{1}.time,yhatvec(index1,1),'b--')
-
-    plot(data_NUSM.Output{1}.time,data_NUSM.Output{1}.value-yhatvec(index1,1),'k.-')
-
-    xh = legend('measurement_1','simulation_1','error_1');
-    set(xh,'fontsize',15)
+    [~,p] = size(yhatvec);
+    for i = 1:p
+        subplot(p,1,i);
+        hold on
+        if i == 1
+            if KF
+                title(sprintf('辨识模型输出,带有Kalman滤波,非均匀采样方式：%s',DS_type))
+            else
+                title(sprintf('辨识模型输出,没有Kalman滤波,非均匀采样方式：%s',DS_type))
+            end   
+        end
+        indexi = find(data_NUSM.output_downsample(:,i));
+        plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value,'r-')
+        plot(data_NUSM.Output{i}.time,yhatvec(indexi,i),'b--')
+        plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value-yhatvec(indexi,i),'k.-')
+        xh = legend(sprintf('measurement_%d',i),sprintf('simulation_%d',i),sprintf('error_%d',i));
+        set(xh,'fontsize',15)
+    end
+    if KF
+        savefig(sprintf('identmodel_%s_w_KalmanFilter.fig',DS_type))
+    else
+        savefig(sprintf('identmodel_%s_wo_KalmanFilter.fig',DS_type))
+    end  
 end

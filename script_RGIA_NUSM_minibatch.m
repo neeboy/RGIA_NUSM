@@ -17,9 +17,10 @@ disp('clear workspace...');
 clear
 close all
 DEBUG = false; % 调试标志
-KalmanFilter = true; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 
 %% parameters
+
+%%%%%%% 3rd order
 sysparam.PEV = 50;  % make signals PE 持续激励中正弦成分的数量
                     % type='pr' %% ms,sin,pr,st,rp,rd  multi-sin, sin, pseudo rand, step, ramp, randn
 sysparam.type = 'ms'; % 输入样式 多正弦 multi-sin
@@ -34,21 +35,32 @@ sysparam.Tend = 20000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
-
 Tend = sysparam.Tend;
 sysparam.process_noise = 0.05^2;  % 输出噪声方差
 sysparam.output_noise = 0.05^2; % 状态噪声方差
-sysparam.downsampling_type = 'sync'; % async, sync, random
+sysparam.downsampling_type = 'random'; % async, sync, random
+
+sysparam.A=[-0.3    0.003   0.003; 
+    0.003 -0.8     0.003;
+    0.003  0.003  -1.20];
+sysparam.B=[ 1  0    0 ; 
+    0  0.7  0;  
+    0  0    0.3];
+sysparam.C=[ 1  0  0 ;  
+    0  1  0 ; 
+    0  0  1];
+sysparam.D=zeros(3);
+theta0 = [reshape(sysparam.A', 1, sysparam.n0^2),  reshape(sysparam.B', 1, sysparam.n0 * sysparam.q)];
+
 
 IST_factors=[1 1 1];% 各维度平均采样时间和fastTs的比值
 OST_factors=[3 5 8]; % 各维度平均采样时间和fastTs的比值
-% OST_factors=[1.9 1.5 1.2];
 
-save_file = "data_NUSM_"+sysparam.downsampling_type+".mat";
+save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 
-[data_NUSM, fastInput, fastOutput] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
-save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam")
-% load(save_file)
+% [data_NUSM, fastInput, fastOutput] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
+% save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X")
+load(save_file)
 
 
 
@@ -70,20 +82,33 @@ disp('准备递推...');
 [idx_y_seq, t_y_seq, yseq, useq] = make_NUSM_sequence(data_NUSM, p, q);
 
 time = 0:fastTs:Tend;
+KalmanFilter = false; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 
-[Theta_matrix, identmodel] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, false);
+[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter);
 
-% yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
+plot_theta(t_y_seq, Theta_matrix, Tend, theta0, KalmanFilter, data_NUSM.downsampling_type)
+yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
+plot_output_error(data_NUSM, yhatvec, KalmanFilter, data_NUSM.downsampling_type);
+if KalmanFilter
+    tmpx = x_hats;
+else
+    tmpx = x_preds;
+end
+plot_state_error(data_NUSM, t_y_seq, idx_y_seq, X, tmpx, KalmanFilter)
+std(reshape(X(idx_y_seq,:)-tmpx,numel(tmpx),1))
 
-% plot_theta(t_y_seq, Theta_matrix, Tend);
-% plot_output_error(data_NUSM, yhatvec);
 
-[Theta_matrix, identmodel] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, true);
-
-% yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
-
-% plot_theta(t_y_seq, Theta_matrix, Tend);
-% plot_output_error(data_NUSM, yhatvec);
-% 
+KalmanFilter = true; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter);
+plot_theta(t_y_seq, Theta_matrix, Tend, theta0, KalmanFilter, data_NUSM.downsampling_type)
+yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
+plot_output_error(data_NUSM, yhatvec, KalmanFilter, data_NUSM.downsampling_type);
+if KalmanFilter
+    tmpx = x_hats;
+else
+    tmpx = x_preds;
+end
+plot_state_error(data_NUSM, t_y_seq, idx_y_seq, X, tmpx, KalmanFilter)
+std(reshape(X(idx_y_seq,:)-tmpx,numel(tmpx),1))
 
 %%

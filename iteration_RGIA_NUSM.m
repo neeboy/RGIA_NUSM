@@ -1,4 +1,4 @@
-function [Theta_matrix, identmodel] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
+function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
 
 p = sysparam.p;
 q = sysparam.q;
@@ -239,7 +239,12 @@ end
 
 plot_identified_eigvalue(t_y_seq, eigvec, Tend, KalmanFilter, sysparam.downsampling_type);
 
-
-
+% 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
+for i = 1:nhat
+    for j = 1:q
+        Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+    end
+end
+identmodel = ss(Ahat,Bhat,Chat,Dhat);
 
 end
