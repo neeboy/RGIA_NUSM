@@ -46,22 +46,33 @@ IOdata.time=time;
 IOdata.class='IODATA';
 IOdata.X=X;
 
-display = false;
+display = true;
 if display
     %%%% SHOW INPUT
     figure
     for i=1:q
         subplot(q,1,i)
-        plot(Input(:,i))
+        plot(time(1:1000), Input(1:1000,i))
     end
+    title('Input')
     %%%%%
 
     %%%% SHOW OUTPUT
     figure
     for j=1:p
         subplot(p,1,j)
-        plot(Output(:,j))
+        plot(time(1:1000), Output(1:1000,j))
     end
+    title('Output')
     %%%%%
+
+    %%%% FFT %%%%%
+    freq = -1/fastTs:2/Tend:1/fastTs;
+    figure    
+    for i=1:q
+        subplot(q,1,i)
+        plot(freq, abs(fft(Input(:,i))))
+    end
+    title('fft')
 end
 disp('finished')

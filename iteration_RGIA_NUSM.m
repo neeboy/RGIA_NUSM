@@ -247,4 +247,6 @@ for i = 1:nhat
 end
 identmodel = ss(Ahat,Bhat,Chat,Dhat);
 
+S
+
 end

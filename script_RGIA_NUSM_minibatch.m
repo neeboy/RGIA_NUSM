@@ -58,8 +58,8 @@ OST_factors=[3 5 8]; % 各维度平均采样时间和fastTs的比值
 
 save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 
-% [data_NUSM, fastInput, fastOutput] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
-% save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X")
+[data_NUSM, fastInput, fastOutput, X] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
+save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X")
 load(save_file)
 
 
