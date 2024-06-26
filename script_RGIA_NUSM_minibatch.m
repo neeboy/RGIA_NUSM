@@ -19,6 +19,11 @@ close all
 DEBUG = false; % 调试标志
 
 %% parameters
+OCTAVE = true;
+if OCTAVE
+    pkg load control;
+    graphics_toolkit("gnuplot");
+end
 
 %%%%%%% 3rd order
 sysparam.PEV = 50;  % make signals PE 持续激励中正弦成分的数量
@@ -31,7 +36,7 @@ sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
 sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
-sysparam.Tend = 3000 * fastTs;  % 总仿真时间
+sysparam.Tend = 20000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
@@ -40,11 +45,11 @@ sysparam.process_noise = 0.01^2;  % 输出噪声方差
 sysparam.output_noise = 0.01^2; % 状态噪声方差
 sysparam.downsampling_type = 'random'; % async, sync, random
 
-% sysparam.A=[-0.3    -0.12  0.1; 
+% sysparam.A=[-0.3    -0.12  0.1;
 %              0.1   -0.8  0;
 %              0.2    0.3  -1.20];
-% sysparam.B=[ 1  1    0 ; 
-%              0  0.7  1;  
+% sysparam.B=[ 1  1    0 ;
+%              0  0.7  1;
 %              0  0    0.3];
 sysparam.A=[-0.3    0.003   0.003;
              0.003 -0.8     0.003;
@@ -52,19 +57,19 @@ sysparam.A=[-0.3    0.003   0.003;
 sysparam.B=[ 1  0    0 ;
              0  0.7  0;
              0  0    0.3];
-sysparam.C=[ 1  0  0 ;  
-             0  1  0 ; 
+sysparam.C=[ 1  0  0 ;
+             0  1  0 ;
              0  0  1];
 sysparam.D=zeros(3);
 theta0 = [reshape(sysparam.A', 1, sysparam.n0^2),  reshape(sysparam.B', 1, sysparam.n0 * sysparam.q)];
 
 IST_factors=[1 1 1];% 各维度平均采样时间和fastTs的比值
-OST_factors=[1 1 1]; % 各维度平均采样时间和fastTs的比值
+OST_factors=[3 5 8]; % 各维度平均采样时间和fastTs的比值
 
 save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 
-% [data_NUSM, fastInput, fastOutput, X] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
-% save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X")
+%%[data_NUSM, fastInput, fastOutput, X] = gen_model_data_TITO_TV(sysparam,IST_factors,OST_factors);
+%%save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X")
 load(save_file)
 
 
@@ -87,9 +92,11 @@ disp('准备递推...');
 [idx_y_seq, t_y_seq, yseq, useq] = make_NUSM_sequence(data_NUSM, p, q);
 
 time = 0:fastTs:Tend;
-KalmanFilter = false; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+KalmanFilter = true; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 
 [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter);
+
+
 
 plot_theta(t_y_seq, Theta_matrix, Tend, theta0, KalmanFilter, data_NUSM.downsampling_type)
 yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
@@ -101,9 +108,22 @@ else
 end
 plot_state_error(data_NUSM, t_y_seq, idx_y_seq, X, tmpx, KalmanFilter)
 std(reshape(X(idx_y_seq,:)-tmpx,numel(tmpx),1))
+%%
+eigvec = zeros(length(t_y_seq),sysparam.p);
+for iseq = 1:length(t_y_seq)
+    theta = Theta_matrix(iseq,:);
+    for i = 1:p
+        for j = 1:nhat
+            Ahat(i*ni,j) = theta((i-1)*nhat+j);
+        end
+    end
+    eigvec(iseq,:) = sort(eig(Ahat));
+end
 
-% 
-% KalmanFilter = true; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+plot_identified_eigvalue(t_y_seq, eigvec, Tend, KalmanFilter, sysparam.downsampling_type);
+
+%
+% KalmanFilter = false; % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 % [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter);
 % plot_theta(t_y_seq, Theta_matrix, Tend, theta0, KalmanFilter, data_NUSM.downsampling_type)
 % yhatvec = lsim(identmodel,fastInput,time); % compatible to octave
