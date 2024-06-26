@@ -46,7 +46,7 @@ IOdata.time=time;
 IOdata.class='IODATA';
 IOdata.X=X;
 
-display = true;
+display = false;
 if display
     %%%% SHOW INPUT
     figure
