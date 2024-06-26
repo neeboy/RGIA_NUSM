@@ -15,18 +15,13 @@ time = data_NUSM.Input{1}.time;
 
 % initialize S0, R0, rho
 J = 0; % 代价函数
-Sigma_y = 1 * eye(p);  %% output 输出噪声方差
-Sigma_x = 1 * eye(nhat); %% state 状态噪声方差
-% S = 1*eye(p);  %%
-P = 1*eye(lentheta);  %% theta 参数协方差
-Px = 1*eye(nhat);  %% states 状态方差
+Sigma_y = 0.1 * eye(p);  %% output 输出噪声方差
+Sigma_x = 0.1 * eye(nhat); %% state 状态噪声方差
+P = 0.1*eye(lentheta);  %% theta 参数协方差
+Px = 0.1*eye(nhat);  %% states 状态方差
 
 rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
-% rhoK = 0.005; % θ的递推，这个大了参数偏差比较大
-              % cvf = 3*10^-4;
-              % cvf = 0; % 收敛因子（ = 1-遗忘因子）
-% %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-% mu_k = 1- rhoK;
+
 
 %%%% begin iteration %%%%
 disp('开始递推...');
@@ -46,11 +41,16 @@ PARTIAL_ITERATE = false;  %% 启用部分递推
 batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
-
-    % 每50 batch 展示一下损失函数J
-    if mod(ibatch,50) == 0
+    rhoK = 1/ibatch; % θ的递推，这个大了参数偏差比较大
+                  % cvf = 3*10^-4;
+                  % cvf = 0; % 收敛因子（ = 1-遗忘因子）
+    % %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
+    mu_k = 1- rhoK;
+    % 每1000 batch 展示一下损失函数J
+    iter_batch = 1000;
+    if mod(ibatch,iter_batch) == 0
         disp([num2str(ibatch),' batch''s passed, total: ', num2str(ceil(length(t_y_seq)/batchsize))])
-        disp(['J: ', num2str(J)])
+        disp(['J: ', num2str(J/iter_batch)])
         J = 0;
     end
 
@@ -88,6 +88,7 @@ for ibatch = 2:length(batch_frames)
     else
         init_x = x_preds(batch_begin,:)';
     end
+    init_x = x_preds(batch_begin,:)';
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % y_p(k) = C_p e^{A_p ΔT{k}) x_p(k-1) + C_p \int e^{A_p ΔT{k}) B_p u_p(τ) d(τ) (I.6)
     % 12    计算 x(t+Δ,t+Δ)
@@ -160,10 +161,10 @@ for ibatch = 2:length(batch_frames)
         % P_prev = P;
         % S_prev = S;
         if PARTIAL_ITERATE
-            S_p = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + Sigma_y_p;
+            S_p = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y_p;
             S(idx_theta_p, idx_theta_p) = S_p;
         else
-            S = Psi' * P * Psi + Sigma_y;
+            S = Psi' * P * Psi + mu_k * Sigma_y;
         end
         S = assure_symmetry(S);
 
@@ -175,9 +176,9 @@ for ibatch = 2:length(batch_frames)
         invS__ = pinv(S);
         invS = assure_symmetry(invS__);
         if PARTIAL_ITERATE
-            K_p = P(idx_theta_p, idx_theta_p) * Psi_p * invS(idx_y_p,idx_y_p);
+            K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS(idx_y_p,idx_y_p);
         else
-            K = P * Psi * invS;
+            K = 1/ mu_k * P * Psi * invS;
         end
 
         %% 4    计算P
@@ -213,7 +214,7 @@ for ibatch = 2:length(batch_frames)
             theta = theta_prev + K * innovation;
         end
         Theta_matrix(iseq,:) = theta;
-        % delta_theta = norm(theta- theta_prev,1)
+%         delta_theta = norm(theta- theta_prev,1)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Kalman滤波器重新估计x和P
         if KalmanFilter
@@ -235,8 +236,9 @@ for ibatch = 2:length(batch_frames)
             %% 13    计算 P(t+Δ,t+Δ)  状态方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% P_x_hat(k) = (I - K_p(k)C(k))P_pred(k)                               (II.3)
-            %% 同上，也可以写成 Px = Px - KG * S * KG';
-%%            Px = (eye(nhat) - KG * Chat) * Px_pred;
+            % Px = (eye(nhat) - KG * Chat) * Px_pred;
+            %% 同上，Px也可以由矩阵反演公式改写成 
+
             Px = Px_pred - KG * Sx * KG';
             Px = assure_symmetry(Px);
 
@@ -250,7 +252,8 @@ for ibatch = 2:length(batch_frames)
             %% 14 计算 Σ_x, 状态噪声方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% Σ_x(k) = Σ_x(k-1) + ρ(k) * ( \tidle x(k) * \tidle x(k)^T - Σ_x(k-1)) (II.5)
-            Sigma_x = (1- rho) * Sigma_x + rho * (x_pred * x_pred');
+            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat * x_hat');
+            Sigma_x = assure_symmetry(Sigma_x);
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -264,10 +267,13 @@ for ibatch = 2:length(batch_frames)
             for ii = 1:length(theta)
                 Dtheta_X(1:nhat,ii) = x_hats(idx_y_pred_batch(end),:)';
             end
+        else
+            for ii = 1:length(theta)
+                Dtheta_X(1:nhat,ii) = x_preds(idx_y_pred_batch(end),:)';
+            end
         end
         Dtheta_X = reshape(Dtheta_X_reshape,2*length(theta)*nhat,1);
         Dtheta_X_matrix(idx_y_pred_batch(end),:) = Dtheta_X;
-
     end
 
 end

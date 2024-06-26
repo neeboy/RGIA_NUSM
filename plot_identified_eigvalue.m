@@ -1,13 +1,11 @@
-function plot_identified_eigvalue(t_y_seq, eigvec, Tend, KF, DS_type)
+function plot_identified_eigvalue(t_y_seq, eigvec, eigA, Tend, KF, DS_type)
     figure
     hold on
     plot(t_y_seq,real(eigvec),'linewidth',1);
-    xh1 = text(Tend - 100,0.-0.22,'{\it \lambda}_{1} = -0.3','FontSize',11);
-    xh2 = text(Tend - 100,0.-0.72,'{\it \lambda}_{2} = -0.8','FontSize',11);
-    xh3 = text(Tend - 100,0.-1.12,'{\it \lambda}_{3} = -1.2','FontSize',11);
-    plot([0,Tend],[-0.3,-0.3],'k-.','linewidth',1)
-    plot([0,Tend],[-0.8,-0.8],'k-.','linewidth',1)
-    plot([0,Tend],[-1.2,-1.2],'k-.','linewidth',1)
+    for eA = eigA
+        xh = text(Tend - 20,eA + 0.05, sprintf('lambda = %.2f',eA));
+        plot([0,Tend],[eA, eA],'k-.','linewidth',1)
+    end
     xlabel('time(s)')
     ylabel('poles')
 
