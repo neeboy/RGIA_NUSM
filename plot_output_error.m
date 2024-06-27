@@ -1,18 +1,23 @@
-function plot_output_error(data_NUSM, yhatvec,KF, DS_type)
+function plot_output_error(data_NUSM, yhatvec,KF)
     figure
     hold on
- 
 
+    DS_type = data_NUSM.downsampling_type
     [~,p] = size(yhatvec);
     for i = 1:p
         subplot(p,1,i);
         hold on
         if i == 1
+%%            if KF
+%%                title(sprintf('辨识模型输出,带有Kalman滤波,非均匀采样方式：%s',DS_type))
+%%            else
+%%                title(sprintf('辨识模型输出,没有Kalman滤波,非均匀采样方式：%s',DS_type))
+%%            end
             if KF
-                title(sprintf('辨识模型输出,带有Kalman滤波,非均匀采样方式：%s',DS_type))
+                title(sprintf('model output, with KF, %s',DS_type))
             else
-                title(sprintf('辨识模型输出,没有Kalman滤波,非均匀采样方式：%s',DS_type))
-            end   
+                title(sprintf('model output, without KF, %s',DS_type))
+            end
         end
         indexi = find(data_NUSM.output_downsample(:,i));
         plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value,'r-')
@@ -25,5 +30,5 @@ function plot_output_error(data_NUSM, yhatvec,KF, DS_type)
         savefig(sprintf('identmodel_%s_w_KalmanFilter.fig',DS_type))
     else
         savefig(sprintf('identmodel_%s_wo_KalmanFilter.fig',DS_type))
-    end  
+    end
 end

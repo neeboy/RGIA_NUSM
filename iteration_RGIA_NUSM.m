@@ -41,11 +41,11 @@ PARTIAL_ITERATE = false;  %% 启用部分递推
 batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
-    rhoK = 1/ibatch; % θ的递推，这个大了参数偏差比较大
-                  % cvf = 3*10^-4;
-                  % cvf = 0; % 收敛因子（ = 1-遗忘因子）
+    rho_k = 1/ibatch;  % θ的递推，这个大了参数偏差比较大
+                      % cvf = 3*10^-4;
+                      % cvf = 0; % 收敛因子（ = 1-遗忘因子）
     % %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-    mu_k = 1- rhoK;
+    mu_k = 1- rho_k;
     % 每1000 batch 展示一下损失函数J
     iter_batch = 1000;
     if mod(ibatch,iter_batch) == 0
@@ -88,7 +88,6 @@ for ibatch = 2:length(batch_frames)
     else
         init_x = x_preds(batch_begin,:)';
     end
-    init_x = x_preds(batch_begin,:)';
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % y_p(k) = C_p e^{A_p ΔT{k}) x_p(k-1) + C_p \int e^{A_p ΔT{k}) B_p u_p(τ) d(τ) (I.6)
     % 12    计算 x(t+Δ,t+Δ)
@@ -98,7 +97,6 @@ for ibatch = 2:length(batch_frames)
 
     x_preds(idx_y_pred_batch,:) = x_preds__(rel_idx_ux_pred_batch, :);
     y_preds(idx_y_pred_batch,:) = y_preds__(rel_idx_ux_pred_batch, :);
-
 
     Dtheta_X_previous = Dtheta_X_matrix(batch_begin,:)';
 
@@ -134,7 +132,8 @@ for ibatch = 2:length(batch_frames)
 
         Lambda__ = pinv(Sigma_y);
         Lambda = assure_symmetry(Lambda__);
-        DeltaJ =  innovation'* Lambda *innovation;
+%%        DeltaJ =  innovation'* Lambda *innovation;
+        DeltaJ =  innovation'* innovation;
         J = J+DeltaJ;
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
@@ -167,7 +166,6 @@ for ibatch = 2:length(batch_frames)
             S = Psi' * P * Psi + mu_k * Sigma_y;
         end
         S = assure_symmetry(S);
-
 
         %% 3    计算参数递推增益
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -237,7 +235,7 @@ for ibatch = 2:length(batch_frames)
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% P_x_hat(k) = (I - K_p(k)C(k))P_pred(k)                               (II.3)
             % Px = (eye(nhat) - KG * Chat) * Px_pred;
-            %% 同上，Px也可以由矩阵反演公式改写成 
+            %% 同上，Px也可以由矩阵反演公式改写成
 
             Px = Px_pred - KG * Sx * KG';
             Px = assure_symmetry(Px);
@@ -295,8 +293,5 @@ for i = 1:nhat
     end
 end
 identmodel = ss(Ahat,Bhat,Chat,Dhat);
-
-
-
 
 end

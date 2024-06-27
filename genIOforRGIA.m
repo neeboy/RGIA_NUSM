@@ -1,4 +1,4 @@
-function [IOdata,Input,Output,X]=genIOforRGIA(ssmodel,sysparam,Input0,type,X0)
+function IOdata = genIOforRGIA(ssmodel,sysparam,Input0,type,X0)
 % GENIODATA From model and input, generate the Output data.
 
 % Different type is given: ms,sin,pr,st,rp,rd means multi-sin, sin, pseudo
@@ -68,7 +68,7 @@ if display
 
     %%%% FFT %%%%%
     freq = -1/fastTs:2/Tend:1/fastTs;
-    figure    
+    figure
     for i=1:q
         subplot(q,1,i)
         plot(freq, abs(fft(Input(:,i))))
