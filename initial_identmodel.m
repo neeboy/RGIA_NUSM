@@ -6,7 +6,7 @@ Ahat=zeros(nhat);
 for i=1:p
     for j=1:p
         if i==j
-            Ahat(RI(i),RI(j)-SI(j)+1:RI(j))=-0.5*ones(1,SI(j));
+            Ahat(RI(i),RI(j)-SI(j)+1:RI(j))=-0.1*ones(1,SI(j));
             for ii=1:SI(i)-1
                 Ahat(RI(i)-SI(i)+ii,RI(j)-SI(j)+ii+1)=1;
             end

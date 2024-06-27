@@ -1,4 +1,4 @@
-function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
+function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG)
 
 p = sysparam.p;
 q = sysparam.q;
@@ -20,7 +20,7 @@ Sigma_x = 0.1 * eye(nhat); %% state 状态噪声方差
 P = 0.1*eye(lentheta);  %% theta 参数协方差
 Px = 0.1*eye(nhat);  %% states 状态方差
 
-rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -88,6 +88,15 @@ for ibatch = 2:length(batch_frames)
     else
         init_x = x_preds(batch_begin,:)';
     end
+    if DEBUG
+        x0_hat = x_hats(batch_begin,:)
+        x0_pred = x_preds(batch_begin,:)
+        x0_true = data_NUSM.X(batch_begin,:)
+        x0hat_error = x0_hat - x0_true
+        x0pred_error = x0_pred - x0_true
+        x0error_KF = x0_hat - x0_pred
+    end
+    
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % y_p(k) = C_p e^{A_p ΔT{k}) x_p(k-1) + C_p \int e^{A_p ΔT{k}) B_p u_p(τ) d(τ) (I.6)
     % 12    计算 x(t+Δ,t+Δ)
@@ -275,16 +284,29 @@ for ibatch = 2:length(batch_frames)
     end
 
 end
-Psi
-Sigma_y
-K
-P
 
-if KalmanFilter
-    Px
-    KG
-    Sigma_x
+if DEBUG
+    Psi
+    Sigma_y
+    K
+    P
+    
+    if KalmanFilter
+        Px
+        KG
+        Sigma_x
+    end
+    
+    figure
+    for i = 1:nhat
+        subplot(nhat,1,i)
+        hold on
+        plot(data_NUSM.X(:,i),'r')
+        plot(x_preds(:,i),'g')
+        plot(x_hats(:,i),'b')
+    end
 end
+
 
 % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
 for i = 1:nhat
@@ -293,5 +315,7 @@ for i = 1:nhat
     end
 end
 identmodel = ss(Ahat,Bhat,Chat,Dhat);
+
+
 
 end

@@ -30,4 +30,5 @@ function [data_NUSM, IOdata] = gen_model_data_3I3O(sysparam, IST_factors, OST_fa
     %% get NUSM rate we need data_NUSM only
     disp('begin downsampling (NUSM)...');
     data_NUSM = downsample_RGIA_NUSM(fastInput,fastOutput,sysparam,IST_factors, OST_factors);
+    data_NUSM.X = X; % 是用来查看状态估计是否正确    
 end
