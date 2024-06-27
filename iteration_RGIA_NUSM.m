@@ -15,12 +15,12 @@ time = data_NUSM.Input{1}.time;
 
 % initialize S0, R0, rho
 J = 0; % 代价函数
-Sigma_y = 0.1 * eye(p);  %% output 输出噪声方差
-Sigma_x = 0.1 * eye(nhat); %% state 状态噪声方差
-P = 0.1*eye(lentheta);  %% theta 参数协方差
-Px = 0.1*eye(nhat);  %% states 状态方差
+Sigma_y = 1 * eye(p);  %% output 输出噪声方差
+Sigma_x = 1 * eye(nhat); %% state 状态噪声方差
+P = 1*eye(lentheta);  %% theta 参数协方差
+Px = 1*eye(nhat);  %% states 状态方差
 
-rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -258,29 +258,29 @@ for ibatch = 2:length(batch_frames)
 
             %% 14 计算 Σ_x, 状态噪声方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-            %% Σ_x(k) = Σ_x(k-1) + ρ(k) * ( \tidle x(k) * \tidle x(k)^T - Σ_x(k-1)) (II.5)
-            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat * x_hat');
+            %% Σ_x(k) = Σ_x(k-1) + ρ(k) * ( \delta x(k) * \delta x(k)^T - Σ_x(k-1)) (II.5)
+            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat-x_pred) * (x_hat-x_pred)';
             Sigma_x = assure_symmetry(Sigma_x);
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
         %  5.1 update Dtheta_X_previous by x
         %% 用x更新D_θ X
-        % D_θ X = [ D_θ x_1; D_θ x_2; ... ; D_θ x_2]
-        % D_θ x_i = [ x ; D_θ_i x]
-        Dtheta_X = Dtheta_X__(end,:);
-        Dtheta_X_reshape = reshape(Dtheta_X,2*nhat,lentheta);
-        if KalmanFilter
-            for ii = 1:length(theta)
-                Dtheta_X(1:nhat,ii) = x_hats(idx_y_pred_batch(end),:)';
-            end
-        else
-            for ii = 1:length(theta)
-                Dtheta_X(1:nhat,ii) = x_preds(idx_y_pred_batch(end),:)';
-            end
-        end
-        Dtheta_X = reshape(Dtheta_X_reshape,2*length(theta)*nhat,1);
-        Dtheta_X_matrix(idx_y_pred_batch(end),:) = Dtheta_X;
+%         % D_θ X = [ D_θ x_1; D_θ x_2; ... ; D_θ x_2]
+%         % D_θ x_i = [ x ; D_θ_i x]
+%         Dtheta_X = Dtheta_X__(end,:);
+%         Dtheta_X_reshape = reshape(Dtheta_X,2*nhat,lentheta);
+%         if KalmanFilter
+%             for ii = 1:length(theta)
+%                 Dtheta_X(1:nhat,ii) = x_hats(idx_y_pred_batch(end),:)';
+%             end
+%         else
+%             for ii = 1:length(theta)
+%                 Dtheta_X(1:nhat,ii) = x_preds(idx_y_pred_batch(end),:)';
+%             end
+%         end
+%         Dtheta_X = reshape(Dtheta_X_reshape,2*length(theta)*nhat,1);
+%         Dtheta_X_matrix(idx_y_pred_batch(end),:) = Dtheta_X;
     end
 
 end
