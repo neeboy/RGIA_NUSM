@@ -20,7 +20,7 @@ Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
 P = 0.01*eye(lentheta);  %% theta 参数协方差
 Px = 0.01*eye(nhat);  %% states 状态方差
 
-rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.02;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -46,7 +46,7 @@ for ibatch = 2:length(batch_frames)
                       % cvf = 0; % 收敛因子（ = 1-遗忘因子）
     % %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 %%    mu_k = 1- rho_k;
-    mu_k = 0.95;
+    mu_k = 0.98;
     % 每1000 batch 展示一下损失函数J
     iter_batch = 1000;
     if mod(ibatch,iter_batch) == 0

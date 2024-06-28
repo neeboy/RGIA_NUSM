@@ -19,7 +19,7 @@ close all
 DEBUG = false; % 调试标志
 
 %% parameters
-OCTAVE = true;
+OCTAVE = false;
 if OCTAVE
     pkg load control;
     graphics_toolkit("gnuplot");
@@ -34,24 +34,24 @@ sysparam.p = 3; % outputs  %输出维数
 p = sysparam.p;
 sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
-sysparam.fastTs = 0.05;   %%% related with IST OST  快采样时间
+sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
-sysparam.Tend = 20000 * fastTs;  % 总仿真时间
+sysparam.Tend = 40000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
 Tend = sysparam.Tend;
-sysparam.process_noise = 0.03^2;  % 输出噪声方差
-sysparam.output_noise =  0.03^2; % 状态噪声方差
+sysparam.process_noise = 0.05^2;  % 输出噪声方差
+sysparam.output_noise =  0.05^2; % 状态噪声方差
 sysparam.downsampling_type = 'random'; % async, sync, random
 
 % eig(A) = [-0.2951   -1.2135   -0.7914]
-%% sysparam.A=[-0.5    0     0;
-%%              0.1   -0.8   -0.4;
-%%              0.2   -0.3  -1];
-%% sysparam.B=[ 1  0.2    0 ;
-%%              0  0.7  1;
-%%              0  0    0.3];
+% sysparam.A=[-0.5    0     0;
+%              0.1   -0.8   -0.4;
+%              0.2   -0.3  -1];
+% sysparam.B=[ 1  0.2    0 ;
+%              0  0.7  1;
+%              0  0    0.3];
 sysparam.A=[-0.3    0.003   0.003;
              0.003 -0.8     0.003;
              0.003  0.003  -1.20];
@@ -98,14 +98,16 @@ disp('准备递推...');
 
 time = 0:fastTs:Tend;
 
-KalmanFilter = true % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
-[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
-plot_figures
-system('sleep 1')
-system('sleep 1')
+% KalmanFilter = true % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+% [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+% plot_figures
+% system('sleep 1')
+% system('sleep 1')
 
-KalmanFilter = false % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
-[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+KalmanFilter = true % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+% [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
+
 plot_figures
 
 

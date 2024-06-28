@@ -1,4 +1,4 @@
-function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
+function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
 
 p = sysparam.p;
 q = sysparam.q;
@@ -225,19 +225,19 @@ for ibatch = 2:length(batch_frames)
     end
 
 end
-%%
-eigvec = zeros(length(t_y_seq),sysparam.p);
-for iseq = 1:length(t_y_seq)
-    theta = Theta_matrix(iseq,:);
-    for i = 1:p
-        for j = 1:nhat
-            Ahat(i*ni,j) = theta((i-1)*nhat+j);
-        end
-    end
-    eigvec(iseq,:) = sort(eig(Ahat));
-end
-
-plot_identified_eigvalue(t_y_seq, eigvec, Tend, KalmanFilter, sysparam.downsampling_type);
+% %%
+% eigvec = zeros(length(t_y_seq),sysparam.p);
+% for iseq = 1:length(t_y_seq)
+%     theta = Theta_matrix(iseq,:);
+%     for i = 1:p
+%         for j = 1:nhat
+%             Ahat(i*ni,j) = theta((i-1)*nhat+j);
+%         end
+%     end
+%     eigvec(iseq,:) = sort(eig(Ahat));
+% end
+% 
+% plot_identified_eigvalue(t_y_seq, eigvec, eigA, Tend, KalmanFilter, sysparam.downsampling_type);
 
 % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
 for i = 1:nhat
