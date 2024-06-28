@@ -15,10 +15,10 @@ time = data_NUSM.Input{1}.time;
 
 % initialize S0, R0, rho
 J = 0; % 代价函数
-Sigma_y = 1 * eye(p);  %% output 输出噪声方差
-Sigma_x = 1 * eye(nhat); %% state 状态噪声方差
-P = 1*eye(lentheta);  %% theta 参数协方差
-Px = 1*eye(nhat);  %% states 状态方差
+Sigma_y = 0.01 * eye(p);  %% output 输出噪声方差
+Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
+P = 0.01*eye(lentheta);  %% theta 参数协方差
+Px = 0.01*eye(nhat);  %% states 状态方差
 
 rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
@@ -45,7 +45,8 @@ for ibatch = 2:length(batch_frames)
                       % cvf = 3*10^-4;
                       % cvf = 0; % 收敛因子（ = 1-遗忘因子）
     % %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-    mu_k = 1- rho_k;
+%%    mu_k = 1- rho_k;
+    mu_k = 0.95;
     % 每1000 batch 展示一下损失函数J
     iter_batch = 1000;
     if mod(ibatch,iter_batch) == 0
@@ -96,7 +97,7 @@ for ibatch = 2:length(batch_frames)
         x0pred_error = x0_pred - x0_true
         x0error_KF = x0_hat - x0_pred
     end
-    
+
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % y_p(k) = C_p e^{A_p ΔT{k}) x_p(k-1) + C_p \int e^{A_p ΔT{k}) B_p u_p(τ) d(τ) (I.6)
     % 12    计算 x(t+Δ,t+Δ)
@@ -290,13 +291,13 @@ if DEBUG
     Sigma_y
     K
     P
-    
+
     if KalmanFilter
         Px
         KG
         Sigma_x
     end
-    
+
     figure
     for i = 1:nhat
         subplot(nhat,1,i)
