@@ -34,9 +34,9 @@ sysparam.p = 3; % outputs  %输出维数
 p = sysparam.p;
 sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
-sysparam.fastTs = 0.051;   %%% related with IST OST  快采样时间
+sysparam.fastTs = 0.05;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
-sysparam.Tend = 10000 * fastTs;  % 总仿真时间
+sysparam.Tend = 50000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
@@ -59,7 +59,7 @@ theta0 = [reshape(sysparam.A', 1, sysparam.n0^2),  reshape(sysparam.B', 1, syspa
 eigA = eig(sysparam.A)';
 
 IST_factors=[1 1 1];% 各维度平均采样时间和fastTs的比值
-OST_factors=[1 1 1]; % 各维度平均采样时间和fastTs的比值
+OST_factors=[3 3 3]; % 各维度平均采样时间和fastTs的比值
 
 save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 

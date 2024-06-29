@@ -21,7 +21,7 @@ Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.005;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
