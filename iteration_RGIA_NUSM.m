@@ -15,12 +15,13 @@ time = data_NUSM.Input{1}.time;
 
 % initialize S0, R0, rho
 J = 0; % 代价函数
+sample_count = 0; % 所有的非均匀采样点数
 Sigma_y = 0.01 * eye(p);  %% output 输出噪声方差
 Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
-P = 0.01*eye(lentheta);  %% theta 参数协方差
-Px = 0.01*eye(nhat);  %% states 状态方差
+P = 0.01 * eye(lentheta);  %% theta 参数协方差
+Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.02;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.01;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -42,23 +43,23 @@ batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     rho_k = 1/ibatch;  % θ的递推，这个大了参数偏差比较大
-                      % cvf = 3*10^-4;
-                      % cvf = 0; % 收敛因子（ = 1-遗忘因子）
-    % %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-%%    mu_k = 1- rho_k;
-    mu_k = 0.98;
+    %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
+    mu_k = 1- rho_k;
+    
+    batch_begin = batch_frames(ibatch-1);
+    batch_end = batch_frames(ibatch);
+
+    idx_y_simu_batch = batch_begin:batch_end;
+    idx_ux_simu_batch = idx_y_seq(batch_begin):idx_y_seq(batch_end);
+
     % 每1000 batch 展示一下损失函数J
     iter_batch = 1000;
     if mod(ibatch,iter_batch) == 0
         disp([num2str(ibatch),' batch''s passed, total: ', num2str(ceil(length(t_y_seq)/batchsize))])
-        disp(['J: ', num2str(J/iter_batch)])
+        disp(['std output error: ', num2str(sqrt(J/sample_count))])
         J = 0;
+        sample_count = 0;
     end
-
-    batch_begin = batch_frames(ibatch-1);
-    batch_end = batch_frames(ibatch);
-    idx_y_simu_batch = batch_begin:batch_end;
-    idx_ux_simu_batch = idx_y_seq(batch_begin):idx_y_seq(batch_end);
 
     %% 计算 index for states iteration
     % 输入数据
@@ -133,11 +134,8 @@ for ibatch = 2:length(batch_frames)
         %% 0    计算新息(虽然是第二个公式，但新息要先算)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% \tilde{y}_p(k) = y(k) - \hat{y}(k|θ(k-1))                               (I.2)
-        innovation_p = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
-        if PARTIAL_ITERATE == false
-            innovation = zeros(p,1);  %for 计算 Sigma_y
-            innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
-        end
+        innovation = zeros(p,1);  %for 计算 Sigma_y
+        innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
         %% 顺便计算一下代价函数    计算 J，代价函数
 
         Lambda__ = pinv(Sigma_y);
@@ -145,6 +143,7 @@ for ibatch = 2:length(batch_frames)
 %%        DeltaJ =  innovation'* Lambda *innovation;
         DeltaJ =  innovation'* innovation;
         J = J+DeltaJ;
+        sample_count = sample_count + length(idx_y_p);
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
         if PARTIAL_ITERATE
@@ -156,12 +155,7 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
         Sigma_y_prev = Sigma_y;
-        if PARTIAL_ITERATE
-            Sigma_y_p = (1-rho) * Sigma_y_prev(idx_y_p, idx_y_p) + rho * (innovation_p * innovation_p');
-            Sigma_y(idx_y_p, idx_y_p) = Sigma_y_p;
-        else
-            Sigma_y = (1-rho) * Sigma_y_prev + rho * (innovation * innovation');
-        end
+        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y_prev(idx_y_p, idx_y_p) + rho * (innovation(idx_y_p) * innovation(idx_y_p)');
         Sigma_y = assure_symmetry(Sigma_y);
 
         %% 5    计算S, 中间变量
@@ -202,8 +196,7 @@ for ibatch = 2:length(batch_frames)
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
         if PARTIAL_ITERATE
-            P_p = P(idx_theta_p,idx_theta_p) - (K_p * S_p * K_p');
-            P(idx_theta_p,idx_theta_p) = P_p;
+            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S_p * K_p');
         else
             P = P - K * S * K';
         end
@@ -265,8 +258,8 @@ for ibatch = 2:length(batch_frames)
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-        %  5.1 update Dtheta_X_previous by x
-        %% 用x更新D_θ X
+%         %  5.1 update Dtheta_X_previous by x
+%         %% 用x更新D_θ X
 %         % D_θ X = [ D_θ x_1; D_θ x_2; ... ; D_θ x_2]
 %         % D_θ x_i = [ x ; D_θ_i x]
 %         Dtheta_X = Dtheta_X__(end,:);
