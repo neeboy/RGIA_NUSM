@@ -21,7 +21,7 @@ Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.005;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.001;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -39,10 +39,11 @@ Theta_matrix(1,:) = theta';
 
 PARTIAL_ITERATE = false;  %% 启用部分递推
 
-batchsize = 1;
+batchsize = 3;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     rho_k = 1/ibatch;  % θ的递推，这个大了参数偏差比较大
+%     rho_k = 0.005;  % θ的递推，这个大了参数偏差比较大
     %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
     mu_k = 1- rho_k;
     
@@ -138,9 +139,9 @@ for ibatch = 2:length(batch_frames)
         innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
         %% 顺便计算一下代价函数    计算 J，代价函数
 
-        Lambda__ = pinv(Sigma_y);
-        Lambda = assure_symmetry(Lambda__);
-%%        DeltaJ =  innovation'* Lambda *innovation;
+%         Lambda__ = pinv(Sigma_y);
+%         Lambda = assure_symmetry(Lambda__);
+% %%        DeltaJ =  innovation'* Lambda *innovation;
         DeltaJ =  innovation'* innovation;
         J = J+DeltaJ;
         sample_count = sample_count + length(idx_y_p);
@@ -154,15 +155,12 @@ for ibatch = 2:length(batch_frames)
         %% 4    计算 Σ_y, 输出噪声方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
-        Sigma_y_prev = Sigma_y;
-        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y_prev(idx_y_p, idx_y_p) + rho * (innovation(idx_y_p) * innovation(idx_y_p)');
+        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y(idx_y_p, idx_y_p) + rho * (innovation(idx_y_p) * innovation(idx_y_p)');
         Sigma_y = assure_symmetry(Sigma_y);
 
         %% 5    计算S, 中间变量
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
-        % P_prev = P;
-        % S_prev = S;
         if PARTIAL_ITERATE
             S_p = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y_p;
             S(idx_theta_p, idx_theta_p) = S_p;
@@ -301,7 +299,10 @@ if DEBUG
     end
 end
 
-
+for i=0:batchsize-1
+    Theta_matrix(end-i,:) = Theta_matrix(iseq,:);
+end
+theta = Theta_matrix(end,:);
 % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
 for i = 1:nhat
     for j = 1:q
@@ -309,7 +310,5 @@ for i = 1:nhat
     end
 end
 identmodel = ss(Ahat,Bhat,Chat,Dhat);
-
-
 
 end
