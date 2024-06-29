@@ -21,7 +21,7 @@ Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.001;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.004;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -39,7 +39,7 @@ Theta_matrix(1,:) = theta';
 
 PARTIAL_ITERATE = false;  %% 启用部分递推
 
-batchsize = 3;
+batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     rho_k = 1/ibatch;  % θ的递推，这个大了参数偏差比较大
@@ -205,15 +205,13 @@ for ibatch = 2:length(batch_frames)
         %% θ(k) = θ(k-1) + K_p * innovation_p(k)                                   (I.1)
 
         % 8    计算 theta， θ
-        theta_prev = theta;
         if PARTIAL_ITERATE
-            theta_p = theta_prev(idx_theta_p) + K_p * innovation_p;
-            theta(idx_theta_p) = theta_p;
+            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation_p;
         else
-            theta = theta_prev + K * innovation;
+            theta = theta + K * innovation;
         end
         Theta_matrix(iseq,:) = theta;
-%         delta_theta = norm(theta- theta_prev,1)
+%         delta_theta = norm(K * innovation,1)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Kalman滤波器重新估计x和P
         if KalmanFilter

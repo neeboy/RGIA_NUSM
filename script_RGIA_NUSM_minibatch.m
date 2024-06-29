@@ -28,13 +28,13 @@ end
 %%%%%%% 3rd order
 sysparam.PEV = 50;  % make signals PE 持续激励中正弦成分的数量
                     % type='pr' %% ms,sin,pr,st,rp,rd  multi-sin, sin, pseudo rand, step, ramp, randn
-sysparam.type = 'ms'; % 输入样式 多正弦 multi-sin
+sysparam.type = 'pr'; % 输入样式 多正弦 multi-sin
 sysparam.n0 = 3;     % states order  状态阶数
 sysparam.p = 3; % outputs  %输出维数
 p = sysparam.p;
 sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
-sysparam.fastTs = 0.01;   %%% related with IST OST  快采样时间
+sysparam.fastTs = 0.05;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
 sysparam.Tend = 50000 * fastTs;  % 总仿真时间
 if DEBUG
