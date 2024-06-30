@@ -28,15 +28,15 @@ end
 %%%%%%% 3rd order
 sysparam.PEV = 50;  % make signals PE 持续激励中正弦成分的数量
                     % type='pr' %% ms,sin,pr,st,rp,rd  multi-sin, sin, pseudo rand, step, ramp, randn
-sysparam.type = 'pr'; % 输入样式 多正弦 multi-sin
+sysparam.type = 'ms'; % 输入样式 多正弦 multi-sin
 sysparam.n0 = 3;     % states order  状态阶数
 sysparam.p = 3; % outputs  %输出维数
 p = sysparam.p;
 sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
-sysparam.fastTs = 0.05;   %%% related with IST OST  快采样时间
+sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
-sysparam.Tend = 50000 * fastTs;  % 总仿真时间
+sysparam.Tend = 20000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
@@ -54,9 +54,9 @@ sysparam.downsampling_type = 'random'; % async, sync, random
 sysparam.A=[-0.3    0.003   0.003;
              0.003 -0.8     0.003;
              0.003  0.003  -1.20];
-sysparam.B=[ 1  0    -0.4 ;
-             0  0.7  0.2;
-             -0.2  0.4    0.3];
+sysparam.B=[ 1  0    0 ;
+             0  0.7  0;
+             0  0    0.3];
 sysparam.C=[ 1  0  0 ;
              0  1  0 ;
              0  0  1];
@@ -100,13 +100,12 @@ time = 0:fastTs:Tend;
 KalmanFilter = false % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
 plot_figures
+[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter);
+plot_figures
 
 % system('sleep 1')
 % system('sleep 1')
-% 
+ 
 % KalmanFilter = true % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
 % [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
 % plot_figures
-
-
-

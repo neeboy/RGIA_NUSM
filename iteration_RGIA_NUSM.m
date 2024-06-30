@@ -16,12 +16,12 @@ time = data_NUSM.Input{1}.time;
 % initialize S0, R0, rho
 J = 0; % 代价函数
 sample_count = 0; % 所有的非均匀采样点数
-Sigma_y = 0.01 * eye(p);  %% output 输出噪声方差
-Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
-P = 0.01 * eye(lentheta);  %% theta 参数协方差
-Px = 0.01 * eye(nhat);  %% states 状态方差
+Sigma_y = 1 * eye(p);  %% output 输出噪声方差
+Sigma_x = 1 * eye(nhat); %% state 状态噪声方差
+P = 1 * eye(lentheta);  %% theta 参数协方差
+Px = 1 * eye(nhat);  %% states 状态方差
 
-rho  = 0.004;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 
 
 %%%% begin iteration %%%%
@@ -46,7 +46,7 @@ for ibatch = 2:length(batch_frames)
 %     rho_k = 0.005;  % θ的递推，这个大了参数偏差比较大
     %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
     mu_k = 1- rho_k;
-    
+
     batch_begin = batch_frames(ibatch-1);
     batch_end = batch_frames(ibatch);
 
