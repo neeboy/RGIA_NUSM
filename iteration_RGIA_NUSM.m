@@ -16,13 +16,15 @@ time = data_NUSM.Input{1}.time;
 % initialize S0, R0, rho
 J = 0; % 代价函数
 sample_count = 0; % 所有的非均匀采样点数
-Sigma_y = 1 * eye(p);  %% output 输出噪声方差
-Sigma_x = 1 * eye(nhat); %% state 状态噪声方差
-P = 1 * eye(lentheta);  %% theta 参数协方差
-Px = 1 * eye(nhat);  %% states 状态方差
+Sigma_y = 0.01 * eye(p);  %% output 输出噪声方差
+Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
+P = 0.01 * eye(lentheta);  %% theta 参数协方差
+Px = 0.01 * eye(nhat);  %% states 状态方差
 
 rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
-
+rho_k = 0.002;  % θ的递推，这个大了参数偏差比较大
+%% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
+mu_k = 1- rho_k;
 
 %%%% begin iteration %%%%
 disp('开始递推...');
@@ -42,11 +44,6 @@ PARTIAL_ITERATE = false;  %% 启用部分递推
 batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
-    rho_k = 1/ibatch;  % θ的递推，这个大了参数偏差比较大
-%     rho_k = 0.005;  % θ的递推，这个大了参数偏差比较大
-    %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-    mu_k = 1- rho_k;
-
     batch_begin = batch_frames(ibatch-1);
     batch_end = batch_frames(ibatch);
 
@@ -139,10 +136,9 @@ for ibatch = 2:length(batch_frames)
         innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
         %% 顺便计算一下代价函数    计算 J，代价函数
 
-%         Lambda__ = pinv(Sigma_y);
-%         Lambda = assure_symmetry(Lambda__);
-% %%        DeltaJ =  innovation'* Lambda *innovation;
-        DeltaJ =  innovation'* innovation;
+        Lambda__ = pinv(Sigma_y);
+        Lambda = assure_symmetry(Lambda__);
+        DeltaJ =  innovation'* Lambda *innovation;
         J = J+DeltaJ;
         sample_count = sample_count + length(idx_y_p);
 
@@ -162,8 +158,7 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
         if PARTIAL_ITERATE
-            S_p = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y_p;
-            S(idx_theta_p, idx_theta_p) = S_p;
+            S(idx_theta_p, idx_theta_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y_p;
         else
             S = Psi' * P * Psi + mu_k * Sigma_y;
         end
@@ -198,7 +193,7 @@ for ibatch = 2:length(batch_frames)
         else
             P = P - K * S * K';
         end
-        P = assure_symmetry(P);
+        P = 1 / mu_k * assure_symmetry(P);
 
         %% 1 递推θ
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -235,7 +230,6 @@ for ibatch = 2:length(batch_frames)
             %% P_x_hat(k) = (I - K_p(k)C(k))P_pred(k)                               (II.3)
             % Px = (eye(nhat) - KG * Chat) * Px_pred;
             %% 同上，Px也可以由矩阵反演公式改写成
-
             Px = Px_pred - KG * Sx * KG';
             Px = assure_symmetry(Px);
 
@@ -249,7 +243,7 @@ for ibatch = 2:length(batch_frames)
             %% 14 计算 Σ_x, 状态噪声方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% Σ_x(k) = Σ_x(k-1) + ρ(k) * ( \delta x(k) * \delta x(k)^T - Σ_x(k-1)) (II.5)
-            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat-x_pred) * (x_hat-x_pred)';
+            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat - x_pred) * (x_hat - x_pred)';
             Sigma_x = assure_symmetry(Sigma_x);
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
