@@ -13,16 +13,16 @@ else
     tmpx = x_preds;
 end
 
-std_y = std(reshape(fastOutput(idx_y_seq,:)-yhatvec(idx_y_seq,:),numel(yhatvec(idx_y_seq,:)),1))
-
+std_y = sqrt(norm((fastOutput - yhatvec).*data_NUSM.output_downsample,"fro")/sum(sum(data_NUSM.output_downsample)))
 
 % 图3
 plot_iter_state_error(data_NUSM, t_y_seq, idx_y_seq, X, tmpx, KalmanFilter)
-std_iter_x = std(reshape(X(idx_y_seq,:)-tmpx,numel(tmpx),1))
+std_iter_x = sqrt(norm(X(idx_y_seq,:)-tmpx,"fro")/length(idx_y_seq)/nhat)
 
 % 图4
 plot_state_error(data_NUSM, t_y_seq, idx_y_seq, X, xhatvec, KalmanFilter)
-std_x = std(reshape(X(idx_y_seq,:)-xhatvec(idx_y_seq,:),numel(xhatvec(idx_y_seq,:)),1))
+% std_x = std(reshape(X(idx_y_seq,:)-xhatvec(idx_y_seq,:),numel(xhatvec(idx_y_seq,:)),1))
+std_x = sqrt(norm(X(idx_y_seq,:)-xhatvec(idx_y_seq,:),"fro")/length(idx_y_seq)/nhat)
 
 % 图5
 eigvec = zeros(length(t_y_seq),sysparam.p);

@@ -158,7 +158,7 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
         if PARTIAL_ITERATE
-            S(idx_theta_p, idx_theta_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y_p;
+            S(idx_y_p, idx_y_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y(idx_y_p, idx_y_p);
         else
             S = Psi' * P * Psi + mu_k * Sigma_y;
         end
@@ -189,7 +189,7 @@ for ibatch = 2:length(batch_frames)
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
         if PARTIAL_ITERATE
-            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S_p * K_p');
+            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S(idx_y_p,idx_y_p) * K_p');
         else
             P = P - K * S * K';
         end
@@ -201,7 +201,7 @@ for ibatch = 2:length(batch_frames)
 
         % 8    计算 theta， θ
         if PARTIAL_ITERATE
-            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation_p;
+            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation(idx_y_p);
         else
             theta = theta + K * innovation;
         end
