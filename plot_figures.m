@@ -15,6 +15,7 @@ end
 
 std_y = sqrt(norm((fastOutput - yhatvec).*data_NUSM.output_downsample,"fro")/sum(sum(data_NUSM.output_downsample)))
 
+nhat = 3
 % 图3
 plot_iter_state_error(data_NUSM, t_y_seq, idx_y_seq, X, tmpx, KalmanFilter)
 std_iter_x = sqrt(norm(X(idx_y_seq,:)-tmpx,"fro")/length(idx_y_seq)/nhat)

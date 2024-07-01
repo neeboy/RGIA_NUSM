@@ -4,8 +4,8 @@ p = sysparam.p;
 q = sysparam.q;
 Tend = sysparam.Tend;
 ni = 1;
-nhat = ni*p;
-SI = ni*ones(1,p);  %% structure index;
+nhat = ni * p;
+SI = ni * ones(1,p);  %% structure index;
                     %initialize state space parameter ABCD
 [theta, Ahat, Bhat, Chat, Dhat]  = initial_identmodel(p,q,nhat,SI);
 theta(end-p*q+1:end) = [];  %% D 为 0, C 为常数
@@ -18,10 +18,12 @@ J = 0; % 代价函数
 sample_count = 0; % 所有的非均匀采样点数
 Sigma_y = 0.01 * eye(p);  %% output 输出噪声方差
 Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
+S = 0.01 * eye(p);  %% theta 参数协方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
+K = zeros(lentheta, p);
 
-rho  = 0.002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.0002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 rho_k = 0.002;  % θ的递推，这个大了参数偏差比较大
 %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 mu_k = 1- rho_k;
@@ -39,9 +41,9 @@ Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-PARTIAL_ITERATE = false;  %% 启用部分递推
+PARTIAL_ITERATE = true  %% 启用部分递推
 
-batchsize = 1;
+batchsize = 3;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     batch_begin = batch_frames(ibatch-1);
@@ -158,7 +160,8 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
         if PARTIAL_ITERATE
-            S(idx_y_p, idx_y_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y(idx_y_p, idx_y_p);
+            S = Psi' * P * Psi + mu_k * Sigma_y;
+%%            S(idx_y_p, idx_y_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y(idx_y_p, idx_y_p);
         else
             S = Psi' * P * Psi + mu_k * Sigma_y;
         end
@@ -171,7 +174,10 @@ for ibatch = 2:length(batch_frames)
         invS__ = pinv(S);
         invS = assure_symmetry(invS__);
         if PARTIAL_ITERATE
-            K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS(idx_y_p,idx_y_p);
+            K = 1/ mu_k * P * Psi * invS;
+            K_p = K(idx_theta_p,idx_y_p);
+%%            K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS(idx_y_p,idx_y_p);
+%%            K(idx_theta_p,idx_y_p) = K_p;
         else
             K = 1/ mu_k * P * Psi * invS;
         end
@@ -189,7 +195,8 @@ for ibatch = 2:length(batch_frames)
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
         if PARTIAL_ITERATE
-            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S(idx_y_p,idx_y_p) * K_p');
+%%            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S(idx_y_p,idx_y_p) * K_p');
+            P = P - K * S * K';
         else
             P = P - K * S * K';
         end
@@ -201,6 +208,7 @@ for ibatch = 2:length(batch_frames)
 
         % 8    计算 theta， θ
         if PARTIAL_ITERATE
+%%            theta = theta + K * innovation;
             theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation(idx_y_p);
         else
             theta = theta + K * innovation;
@@ -247,40 +255,22 @@ for ibatch = 2:length(batch_frames)
             Sigma_x = assure_symmetry(Sigma_x);
         end
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-%         %  5.1 update Dtheta_X_previous by x
-%         %% 用x更新D_θ X
-%         % D_θ X = [ D_θ x_1; D_θ x_2; ... ; D_θ x_2]
-%         % D_θ x_i = [ x ; D_θ_i x]
-%         Dtheta_X = Dtheta_X__(end,:);
-%         Dtheta_X_reshape = reshape(Dtheta_X,2*nhat,lentheta);
-%         if KalmanFilter
-%             for ii = 1:length(theta)
-%                 Dtheta_X(1:nhat,ii) = x_hats(idx_y_pred_batch(end),:)';
-%             end
-%         else
-%             for ii = 1:length(theta)
-%                 Dtheta_X(1:nhat,ii) = x_preds(idx_y_pred_batch(end),:)';
-%             end
-%         end
-%         Dtheta_X = reshape(Dtheta_X_reshape,2*length(theta)*nhat,1);
-%         Dtheta_X_matrix(idx_y_pred_batch(end),:) = Dtheta_X;
     end
 
 end
 
+Psi
+Sigma_y
+K
+P
+
+if KalmanFilter
+    Px
+    KG
+    Sigma_x
+end
+
 if DEBUG
-    Psi
-    Sigma_y
-    K
-    P
-
-    if KalmanFilter
-        Px
-        KG
-        Sigma_x
-    end
-
     figure
     for i = 1:nhat
         subplot(nhat,1,i)
