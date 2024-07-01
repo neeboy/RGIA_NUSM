@@ -19,7 +19,7 @@ close all
 DEBUG = false; % 调试标志
 
 %% parameters
-OCTAVE = true;
+OCTAVE = false;
 if OCTAVE
     pkg load control;
     graphics_toolkit("gnuplot");
@@ -48,15 +48,16 @@ sysparam.downsampling_type = 'random'; % async, sync, random
 % sysparam.A=[-0.5    0     0;
 %              0.1   -0.8   -0.4;
 %              0.2   -0.3  -1];
-% sysparam.B=[ 1  0.2    0 ;
-%              0  0.7  1;
-%              0  0    0.3];
+
 sysparam.A=[-0.3    0.003   0.003;
              0.003 -0.8     0.003;
              0.003  0.003  -1.20];
-sysparam.B=[ 1  0    0 ;
-             0  0.7  0;
-             0  0    0.3];
+% sysparam.B=[ 1  0    0 ;
+%              0  0.7  0;
+%              0  0    0.3];
+sysparam.B=[ 1    0.2    0 ;
+             0    0.7    1;
+             0.5  0.4    0.3];
 sysparam.C=[ 1  0  0 ;
              0  1  0 ;
              0  0  1];
@@ -65,7 +66,7 @@ theta0 = [reshape(sysparam.A', 1, sysparam.n0^2),  reshape(sysparam.B', 1, syspa
 eigA = eig(sysparam.A)';
 
 IST_factors=[1 1 1];% 各维度平均采样时间和fastTs的比值
-OST_factors=[3 5 8]; % 各维度平均采样时间和fastTs的比值
+OST_factors=[2 2 2]; % 各维度平均采样时间和fastTs的比值
 
 save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 
@@ -97,13 +98,18 @@ disp('准备递推...');
 
 time = 0:fastTs:Tend;
 
-%%KalmanFilter = true % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
-%%[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
-%%plot_figures
+% KalmanFilter = true % 
+% [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
+% plot_figures
 
 system('sleep 1')
 system('sleep 1')
 
-KalmanFilter = false % 是否使用 Kalman Filter, 如果为True，则涉及Psi和Psi_p的计算，基于部分index的计算结果会有差异。
+KalmanFilter = false % 
 [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
 plot_figures
+
+
+% KalmanFilter = false % 
+% [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+% plot_figures

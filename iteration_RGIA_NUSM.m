@@ -23,7 +23,7 @@ P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 K = zeros(lentheta, p);
 
-rho  = 0.0002;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.0005;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
 rho_k = 0.002;  % θ的递推，这个大了参数偏差比较大
 %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 mu_k = 1- rho_k;
@@ -41,8 +41,7 @@ Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-PARTIAL_ITERATE = true  %% 启用部分递推
-
+PARTIAL_ITERATE = false  %% 启用部分递推
 batchsize = 3;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
@@ -72,17 +71,24 @@ for ibatch = 2:length(batch_frames)
 
     %% 1 计算 y_pred, 计算输出估计值 y_pred
     % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
+    Ahat_prev = Ahat;
+    Bhat_prev = Bhat;
     for i = 1:p
         for j = 1:nhat
             Ahat(i*ni,j) = theta((i-1)*nhat+j);
         end
     end
-    for i = 1:nhat
-        for j = 1:q
-            Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+    if isempty(find(real(eig(Ahat)) > -0.05,1))
+        for i = 1:nhat
+            for j = 1:q
+                Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+            end
         end
+        identmodel = ss(Ahat,Bhat,Chat,Dhat);
+    else
+        Ahat = Ahat_prev;
     end
-    identmodel = ss(Ahat,Bhat,Chat,Dhat);
+
 
     %% 状态和输出的仿真（预报值）
     if KalmanFilter
@@ -125,17 +131,16 @@ for ibatch = 2:length(batch_frames)
         %% data_NUSM里记录了y在此刻有哪些点是被采样了，哪些没有
         idx_fast_y_seq = idx_y_seq(iseq);
         idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:))';
-        if PARTIAL_ITERATE
-            % Chat_p = Chat(idx_y_p,:);
-            Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(length(idx_y_p),1)*(1:nhat))';
-            idx_theta_p = [reshape(Aind,nhat*length(idx_y_p),1); nhat*p+(1:nhat*q)'];
-        end
+        % Chat_p = Chat(idx_y_p,:);
+        Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(length(idx_y_p),1)*(1:nhat))';
+        idx_theta_p = [reshape(Aind,nhat*length(idx_y_p),1); nhat*p+(1:nhat*q)'];
 
         %% 0    计算新息(虽然是第二个公式，但新息要先算)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% \tilde{y}_p(k) = y(k) - \hat{y}(k|θ(k-1))                               (I.2)
         innovation = zeros(p,1);  %for 计算 Sigma_y
-        innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
+        innovation_p = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
+        innovation(idx_y_p) = innovation_p;
         %% 顺便计算一下代价函数    计算 J，代价函数
 
         Lambda__ = pinv(Sigma_y);
@@ -145,15 +150,13 @@ for ibatch = 2:length(batch_frames)
         sample_count = sample_count + length(idx_y_p);
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
-        if PARTIAL_ITERATE
-            Psi_p = Psi(idx_theta_p,idx_y_p);
-        end
+        Psi_p = Psi(idx_theta_p,:);
 
         %% 算法(I)公式要倒着执行
         %% 4    计算 Σ_y, 输出噪声方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
-        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y(idx_y_p, idx_y_p) + rho * (innovation(idx_y_p) * innovation(idx_y_p)');
+        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y(idx_y_p, idx_y_p) + rho * (innovation_p * innovation_p');        
         Sigma_y = assure_symmetry(Sigma_y);
 
         %% 5    计算S, 中间变量
@@ -161,10 +164,12 @@ for ibatch = 2:length(batch_frames)
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
         if PARTIAL_ITERATE
             S = Psi' * P * Psi + mu_k * Sigma_y;
-%%            S(idx_y_p, idx_y_p) = Psi_p' * P(idx_theta_p,idx_theta_p) * Psi_p + mu_k * Sigma_y(idx_y_p, idx_y_p);
+%             P_p = P(idx_theta_p, idx_theta_p);
+%             S = Psi_p' * P_p * Psi_p + mu_k * Sigma_y;
         else
             S = Psi' * P * Psi + mu_k * Sigma_y;
         end
+        
         S = assure_symmetry(S);
 
         %% 3    计算参数递推增益
@@ -175,9 +180,9 @@ for ibatch = 2:length(batch_frames)
         invS = assure_symmetry(invS__);
         if PARTIAL_ITERATE
             K = 1/ mu_k * P * Psi * invS;
-            K_p = K(idx_theta_p,idx_y_p);
-%%            K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS(idx_y_p,idx_y_p);
-%%            K(idx_theta_p,idx_y_p) = K_p;
+            K_p = K(idx_theta_p,:);
+%             K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS;
+%             K(idx_theta_p,:) = K_p;
         else
             K = 1/ mu_k * P * Psi * invS;
         end
@@ -195,8 +200,8 @@ for ibatch = 2:length(batch_frames)
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
         if PARTIAL_ITERATE
-%%            P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S(idx_y_p,idx_y_p) * K_p');
             P = P - K * S * K';
+            % P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S * K_p');
         else
             P = P - K * S * K';
         end
@@ -207,9 +212,10 @@ for ibatch = 2:length(batch_frames)
         %% θ(k) = θ(k-1) + K_p * innovation_p(k)                                   (I.1)
 
         % 8    计算 theta， θ
+        %% theta = theta + K * innovation;
         if PARTIAL_ITERATE
 %%            theta = theta + K * innovation;
-            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation(idx_y_p);
+            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation;
         else
             theta = theta + K * innovation;
         end
@@ -259,10 +265,10 @@ for ibatch = 2:length(batch_frames)
 
 end
 
+P
+K
 Psi
 Sigma_y
-K
-P
 
 if KalmanFilter
     Px

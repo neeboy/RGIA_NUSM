@@ -1,4 +1,4 @@
-function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter)
+function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_v1(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG)
 
 p = sysparam.p;
 q = sysparam.q;
@@ -66,17 +66,23 @@ for ibatch = 2:length(batch_frames)
 
     %% 1 calc y_pred, 计算输出估计值 y_pred
     % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
+    Ahat_prev = Ahat;
+    Bhat_prev = Bhat;
     for i = 1:p
         for j = 1:nhat
             Ahat(i*ni,j) = theta((i-1)*nhat+j);
         end
     end
-    for i = 1:nhat
-        for j = 1:q
-            Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+    if isempty(find(eig(Ahat) > -0.05,1))
+        for i = 1:nhat
+            for j = 1:q
+                Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+            end
         end
+        identmodel = ss(Ahat,Bhat,Chat,Dhat);
+    else
+        Ahat = Ahat_prev;
     end
-    identmodel = ss(Ahat,Bhat,Chat,Dhat);
 
     %% 状态和输出的仿真（预报值）
     if KalmanFilter
@@ -125,11 +131,11 @@ for ibatch = 2:length(batch_frames)
         innovation(idx_y_p) = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
 
         %% 3    calc J，代价函数
-        DeltaJ =  innovation'*Lambda*innovation;
+        DeltaJ =  innovation'*innovation;
         J = J+DeltaJ;
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
-        Psi_p = Psi(idx_theta_p,idx_y_p);
+        Psi_p = Psi(idx_theta_p,:);
 
         %% 算法(I)公式要倒着执行 （除了I.0）
         %% 4    calc S, 和 Λ 输出噪声方差估计
@@ -148,8 +154,9 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         % R_p(k) = R_p(k-1) + ρ * [Ψ_p(k) * Λ_p(k) Ψ_p^T(k) - S_p(k-1)]            (I.3)
         R_bak = R;
-        R = (1-rho)* R_bak +rho*(Psi*Lambda*Psi');
-        % R_p = (1-rho)* R_bak(idx_theta_p, idx_theta_p) +rho*(Psi_p*Lambda(idx_y_p,idx_y_p)*Psi_p');
+           R = (1-rho)* R_bak +rho*(Psi*eye(p)*Psi');
+%         R_p = (1-rho)* R_bak(idx_theta_p, idx_theta_p) +rho*(Psi_p*eye(p)*Psi_p');
+%         R(idx_theta_p, idx_theta_p) = R_p;
         % assert_equal(R(idx_theta_p, idx_theta_p), R_p)
         R = (R + R')/2;
 
@@ -215,9 +222,9 @@ for ibatch = 2:length(batch_frames)
         % 8    calc theta， θ
         theta_bak = theta;
         invR__ = pinv(R);
-        % theta = theta_bak + rhoK * invR__ * Psi * Lambda * innovation;
+        % theta = theta_bak + rhoK * invR__ * Psi * eye(p) * innovation;
         invR_p = invR__(idx_theta_p, idx_theta_p);
-        theta_p = theta_bak(idx_theta_p) + rhoK * invR_p * Psi_p * Lambda(idx_y_p,idx_y_p) * innovation_p;
+        theta_p = theta_bak(idx_theta_p) + rhoK * invR_p * Psi_p * eye(p) * innovation;
         % assert_equal(theta_p, theta(idx_theta_p))
         theta(idx_theta_p) = theta_p;
 
@@ -248,5 +255,25 @@ end
 identmodel = ss(Ahat,Bhat,Chat,Dhat);
 
 S
+R
+Psi
+Lambda
+
+if KalmanFilter
+    P
+    K
+    KG
+end
+
+if DEBUG
+    figure
+    for i = 1:nhat
+        subplot(nhat,1,i)
+        hold on
+        plot(data_NUSM.X(:,i),'r')
+        plot(x_preds(:,i),'g')
+        plot(x_hats(:,i),'b')
+    end
+end
 
 end
