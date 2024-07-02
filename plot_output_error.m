@@ -22,7 +22,7 @@ function plot_output_error(data_NUSM, yhatvec,KF)
         indexi = find(data_NUSM.output_downsample(:,i));
         plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value,'r-')
         plot(data_NUSM.Output{i}.time,yhatvec(indexi,i),'b--')
-        plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value-yhatvec(indexi,i),'k.-')
+        plot(data_NUSM.Output{i}.time,data_NUSM.Output{i}.value-yhatvec(indexi,i),'k.-','linewidth',0.3,'markersize',1)
         xh = legend(sprintf('measurement_%d',i),sprintf('simulation_%d',i),sprintf('error_%d',i));
         set(xh,'fontsize',15)
     end

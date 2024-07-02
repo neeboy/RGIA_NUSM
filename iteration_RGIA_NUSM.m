@@ -23,8 +23,8 @@ P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 K = zeros(lentheta, p);
 
-rho  = 0.0005;  % S 和 R的递推,这个参数很重要，大了数值计算容易崩
-rho_k = 0.002;  % θ的递推，这个大了参数偏差比较大
+rho  = 0.0005;  % 参数的递推,这个参数很重要，大了数值计算容易崩
+rho_k = 0.01;  % 控制mu_k
 %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 mu_k = 1- rho_k;
 
@@ -41,8 +41,7 @@ Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-PARTIAL_ITERATE = false  %% 启用部分递推
-batchsize = 3;
+batchsize = 5;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     batch_begin = batch_frames(ibatch-1);
@@ -78,7 +77,7 @@ for ibatch = 2:length(batch_frames)
             Ahat(i*ni,j) = theta((i-1)*nhat+j);
         end
     end
-    if isempty(find(real(eig(Ahat)) > -0.05,1))
+    if isempty(find(real(eig(Ahat)) > -0.0001,1))
         for i = 1:nhat
             for j = 1:q
                 Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
@@ -146,30 +145,23 @@ for ibatch = 2:length(batch_frames)
         Lambda__ = pinv(Sigma_y);
         Lambda = assure_symmetry(Lambda__);
         DeltaJ =  innovation'* Lambda *innovation;
-        J = J+DeltaJ;
+        J = J + DeltaJ;
         sample_count = sample_count + length(idx_y_p);
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
-        Psi_p = Psi(idx_theta_p,:);
+        % Psi_p = Psi(idx_theta_p,:);
 
         %% 算法(I)公式要倒着执行
         %% 4    计算 Σ_y, 输出噪声方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
-        Sigma_y(idx_y_p, idx_y_p) = (1-rho) * Sigma_y(idx_y_p, idx_y_p) + rho * (innovation_p * innovation_p');        
+        Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
         Sigma_y = assure_symmetry(Sigma_y);
 
         %% 5    计算S, 中间变量
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
-        if PARTIAL_ITERATE
-            S = Psi' * P * Psi + mu_k * Sigma_y;
-%             P_p = P(idx_theta_p, idx_theta_p);
-%             S = Psi_p' * P_p * Psi_p + mu_k * Sigma_y;
-        else
-            S = Psi' * P * Psi + mu_k * Sigma_y;
-        end
-        
+        S = Psi' * P * Psi + mu_k * Sigma_y;
         S = assure_symmetry(S);
 
         %% 3    计算参数递推增益
@@ -178,14 +170,7 @@ for ibatch = 2:length(batch_frames)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         invS__ = pinv(S);
         invS = assure_symmetry(invS__);
-        if PARTIAL_ITERATE
-            K = 1/ mu_k * P * Psi * invS;
-            K_p = K(idx_theta_p,:);
-%             K_p = 1/ mu_k * P(idx_theta_p, idx_theta_p) * Psi_p * invS;
-%             K(idx_theta_p,:) = K_p;
-        else
-            K = 1/ mu_k * P * Psi * invS;
-        end
+        K = 1/ mu_k * P * Psi * invS;
 
         %% 4    计算P
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -199,12 +184,7 @@ for ibatch = 2:length(batch_frames)
         %%   = P_prev - P_prev * Psi * (Sigma_y^-1^-1 + Psi' * P_prev^-1^-1 * Psi)^-1 * Psi' * P_prev
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
-        if PARTIAL_ITERATE
-            P = P - K * S * K';
-            % P(idx_theta_p,idx_theta_p) = P(idx_theta_p,idx_theta_p) - (K_p * S * K_p');
-        else
-            P = P - K * S * K';
-        end
+        P = P - K * S * K';
         P = 1 / mu_k * assure_symmetry(P);
 
         %% 1 递推θ
@@ -213,12 +193,7 @@ for ibatch = 2:length(batch_frames)
 
         % 8    计算 theta， θ
         %% theta = theta + K * innovation;
-        if PARTIAL_ITERATE
-%%            theta = theta + K * innovation;
-            theta(idx_theta_p) = theta(idx_theta_p) + K_p * innovation;
-        else
-            theta = theta + K * innovation;
-        end
+        theta = theta + K * innovation;
         Theta_matrix(iseq,:) = theta;
 %         delta_theta = norm(K * innovation,1)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

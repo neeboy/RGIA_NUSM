@@ -1,7 +1,7 @@
 function plot_identified_eigvalue(t_y_seq, eigvec, eigA, Tend, KF, DS_type)
     figure
     hold on
-    plot(t_y_seq,real(eigvec),'linewidth',1);
+    plot(t_y_seq,real(eigvec),'.','markersize',1);
     for eA = eigA
         xh = text(Tend - 20,eA + 0.05, num2str(eA));
         plot([0,Tend],[eA, eA],'k-.','linewidth',1)

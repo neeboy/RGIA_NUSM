@@ -21,7 +21,7 @@ function plot_state_error(data_NUSM, t_y_seq, idx_y_seq, X, X_hat, KF)
         end
         plot(t_y_seq,X(idx_y_seq,i),'r-')
         plot(t_y_seq,X_hat(idx_y_seq,i),'b--')
-        plot(t_y_seq,X(idx_y_seq,i)-X_hat(idx_y_seq,i),'k.-')
+        plot(t_y_seq,X(idx_y_seq,i)-X_hat(idx_y_seq,i),'k.-','linewidth',0.3,'markersize',1)
 %        xh = legend(sprintf('真值_%d',i),sprintf('仿真_%d',i),sprintf('差值_%d',i));
         xh = legend(sprintf('true_%d',i),sprintf('simu_%d',i),sprintf('error_%d',i));
     end

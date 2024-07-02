@@ -36,7 +36,7 @@ for iseq = 1:length(t_y_seq)
             Ahat(i*ni,j) = theta((i-1)*nhat+j);
         end
     end
-    eigvec(iseq,:) = sort(eig(Ahat));
+    eigvec(iseq,:) = real(eig(Ahat));
 end
 plot_identified_eigvalue(t_y_seq, eigvec, eigA, Tend, KalmanFilter, sysparam.downsampling_type);
 
