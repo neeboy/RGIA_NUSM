@@ -21,10 +21,9 @@ Sigma_x = 0.01 * eye(nhat); %% state 状态噪声方差
 S = 0.01 * eye(p);  %% theta 参数协方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
-K = zeros(lentheta, p);
 
-rho  = 0.0001;  % 参数的递推,这个参数很重要，大了数值计算容易崩
-rho_k = 0.0001;  % 控制mu_k
+rho  = 0.002;  % 参数的递推,这个参数很重要，大了数值计算容易崩
+rho_k = 0.001;  % 控制mu_k
 %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 mu_k = 1- rho_k;
 
@@ -130,7 +129,7 @@ for ibatch = 2:length(batch_frames)
         %% data_NUSM里记录了y在此刻有哪些点是被采样了，哪些没有
         idx_fast_y_seq = idx_y_seq(iseq);
         idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:))';
-        % Chat_p = Chat(idx_y_p,:);
+        Chat_p = Chat(idx_y_p,:);
 
         %% 0    计算新息(虽然是第二个公式，但新息要先算)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -142,7 +141,9 @@ for ibatch = 2:length(batch_frames)
 
         Lambda__ = pinv(Sigma_y);
         Lambda = assure_symmetry(Lambda__);
-        DeltaJ =  innovation'* Lambda *innovation;
+        % DeltaJ =  innovation'* Lambda *innovation;
+        DeltaJ =  innovation_p' * innovation_p;
+
         J = J + DeltaJ;
         sample_count = sample_count + length(idx_y_p);
 
@@ -153,11 +154,12 @@ for ibatch = 2:length(batch_frames)
         %% 4    计算 Σ_y, 输出噪声方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
-%%        Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
-%%        Sigma_y = assure_symmetry(Sigma_y);
+        %% Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
+        %% Sigma_y = assure_symmetry(Sigma_y);
         Sigma_y_p = Sigma_y(idx_y_p,idx_y_p);
         Sigma_y_p = (1-rho) * Sigma_y_p + rho * (innovation_p * innovation_p');
         Sigma_y_p = assure_symmetry(Sigma_y_p);
+        Sigma_y(idx_y_p,idx_y_p) = Sigma_y_p;
 
         %% 5    计算S, 中间变量
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -194,9 +196,13 @@ for ibatch = 2:length(batch_frames)
 
         % 8    计算 theta， θ
         %% theta = theta + K * innovation;
-        theta = theta + K_p * innovation_p;
+        delta_theta = K_p * innovation_p;
+        delta_theta_norm = norm(delta_theta,1);
+%         if delta_theta_norm > 0.02
+%             continue
+%         end
+        theta = theta + delta_theta;
         Theta_matrix(iseq,:) = theta;
-%         delta_theta = norm(K * innovation,1)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Kalman滤波器重新估计x和P
         if KalmanFilter
@@ -211,44 +217,43 @@ for ibatch = 2:length(batch_frames)
             %% 11   计算 Kalman Gain (k) Kalman增益
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% K_x(k) = P_pred(k) C^T(k)(C(k) P_pred(k-1) C^T(k) + Σ_y(k))^{-1}     (II.2)
-            Sx__ = Chat * Px_pred * Chat' + Sigma_y;
-            Sx = assure_symmetry(Sx__);
-            KG = Px_pred * Chat' * pinv(Sx);
+            Sx_p__ = Chat_p * Px_pred * Chat_p' + Sigma_y_p;
+            Sx_p = assure_symmetry(Sx_p__);
+            KG_p = Px_pred * Chat_p' * pinv(Sx_p);
 
             %% 13    计算 P(t+Δ,t+Δ)  状态方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% P_x_hat(k) = (I - K_p(k)C(k))P_pred(k)                               (II.3)
             % Px = (eye(nhat) - KG * Chat) * Px_pred;
             %% 同上，Px也可以由矩阵反演公式改写成
-            Px = Px_pred - KG * Sx * KG';
+            Px = Px_pred - KG_p * Sx_p * KG_p';
             Px = assure_symmetry(Px);
 
             %% 12    计算 \hat{x}(t+Δ) Kalman状态估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% \hat{x}(k) = \tilde{x}(k) + K(k) \tilde{y}(k)                        (II.4)
             x_pred = x_preds(iseq,:)';
-            x_hat = x_pred + KG * innovation;
+            x_hat = x_pred + KG_p * innovation_p;
             x_hats(iseq,:) = x_hat';
 
             %% 14 计算 Σ_x, 状态噪声方差估计
             %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
             %% Σ_x(k) = Σ_x(k-1) + ρ(k) * ( \delta x(k) * \delta x(k)^T - Σ_x(k-1)) (II.5)
-            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat - x_pred) * (x_hat - x_pred)';
+            Sigma_x = (1- rho) * Sigma_x + rho * (x_hat) * (x_hat)';
             Sigma_x = assure_symmetry(Sigma_x);
         end
-        %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     end
 
 end
 
 P
-K
+K_p
 Psi
 Sigma_y
 
 if KalmanFilter
     Px
-    KG
+    KG_p
     Sigma_x
 end
 

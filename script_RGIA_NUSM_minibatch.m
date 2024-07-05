@@ -35,7 +35,7 @@ sysparam.p = 3; % outputs  %输出维数
 p = sysparam.p;
 sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
-sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
+sysparam.fastTs = 1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
 sysparam.Tend = 10000 * fastTs;  % 总仿真时间
 if DEBUG
@@ -46,18 +46,18 @@ sysparam.process_noise = 0.05^2;  % 输出噪声方差
 sysparam.output_noise =  0.05^2; % 状态噪声方差
 sysparam.downsampling_type = 'random'; % async, sync, random
 
-sysparam.A=[-0.3    0.003   0.003;
-             0.003 -0.8     0.003;
-             0.003  0.003  -1.20];
-sysparam.B=[ 1  0    0 ;
-              0  0.7  0;
-              0  0    0.3];
-%%sysparam.A=[-0.5    -0.4     0;
-%%              0.1   -0.8   -0.4;
-%%              0.2   -0.3  -1];
-%%sysparam.B=[ 1    0.2    0 ;
-%%             0    0.7    1;
-%%             0.5  0.4    0.3];
+% sysparam.A=[-0.3    0.003   0.003;
+%              0.003 -0.8     0.003;
+%              0.003  0.003  -1.20];
+% sysparam.B=[ 1  0    0 ;
+%               0  0.7  0;
+%               0  0    0.3];
+sysparam.A=[-0.5    -0.4     0;
+             0.1   -0.8   -0.4;
+             0.2   -0.3  -1];
+sysparam.B=[ 1    0.2    0 ;
+            0    0.7    1;
+            0.5  0.4    0.3];
 sysparam.C=[ 1  0  0 ;
              0  1  0 ;
              0  0  1];
