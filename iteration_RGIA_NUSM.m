@@ -23,8 +23,8 @@ P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 K = zeros(lentheta, p);
 
-rho  = 0.0005;  % 参数的递推,这个参数很重要，大了数值计算容易崩
-rho_k = 0.01;  % 控制mu_k
+rho  = 0.0001;  % 参数的递推,这个参数很重要，大了数值计算容易崩
+rho_k = 0.0001;  % 控制mu_k
 %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
 mu_k = 1- rho_k;
 
@@ -41,7 +41,7 @@ Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-batchsize = 5;
+batchsize = 1;
 batch_frames = 1:batchsize:length(idx_y_seq);
 for ibatch = 2:length(batch_frames)
     batch_begin = batch_frames(ibatch-1);
@@ -131,14 +131,12 @@ for ibatch = 2:length(batch_frames)
         idx_fast_y_seq = idx_y_seq(iseq);
         idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:))';
         % Chat_p = Chat(idx_y_p,:);
-        Aind = (ni*(idx_y_p-1)*nhat*ones(1,nhat)+ones(length(idx_y_p),1)*(1:nhat))';
-        idx_theta_p = [reshape(Aind,nhat*length(idx_y_p),1); nhat*p+(1:nhat*q)'];
 
         %% 0    计算新息(虽然是第二个公式，但新息要先算)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% \tilde{y}_p(k) = y(k) - \hat{y}(k|θ(k-1))                               (I.2)
         innovation = zeros(p,1);  %for 计算 Sigma_y
-        innovation_p = yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p);
+        innovation_p = (yseq(iseq,idx_y_p) - y_preds(iseq,idx_y_p))';
         innovation(idx_y_p) = innovation_p;
         %% 顺便计算一下代价函数    计算 J，代价函数
 
@@ -149,28 +147,31 @@ for ibatch = 2:length(batch_frames)
         sample_count = sample_count + length(idx_y_p);
 
         Psi=reshape(Dtheta_Y_matrix(iseq,:),lentheta,p);
-        % Psi_p = Psi(idx_theta_p,:);
+        Psi_p = Psi(:,idx_y_p);
 
         %% 算法(I)公式要倒着执行
         %% 4    计算 Σ_y, 输出噪声方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
-        Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
-        Sigma_y = assure_symmetry(Sigma_y);
+%%        Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
+%%        Sigma_y = assure_symmetry(Sigma_y);
+        Sigma_y_p = Sigma_y(idx_y_p,idx_y_p);
+        Sigma_y_p = (1-rho) * Sigma_y_p + rho * (innovation_p * innovation_p');
+        Sigma_y_p = assure_symmetry(Sigma_y_p);
 
         %% 5    计算S, 中间变量
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
-        S = Psi' * P * Psi + mu_k * Sigma_y;
-        S = assure_symmetry(S);
+        S_p_ = Psi_p' * P * Psi_p + mu_k * Sigma_y_p;
+        S_p = assure_symmetry(S_p_);
 
         %% 3    计算参数递推增益
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% K_p(k) = P_p(k-1) * Ψ_p^{-1}(k) S^{-1}(k)                               (I.3)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-        invS__ = pinv(S);
-        invS = assure_symmetry(invS__);
-        K = 1/ mu_k * P * Psi * invS;
+        invS_p__ = pinv(S_p_);
+        invS_p = assure_symmetry(invS_p__);
+        K_p = P * Psi_p * invS_p;
 
         %% 4    计算P
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -184,7 +185,7 @@ for ibatch = 2:length(batch_frames)
         %%   = P_prev - P_prev * Psi * (Sigma_y^-1^-1 + Psi' * P_prev^-1^-1 * Psi)^-1 * Psi' * P_prev
         %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
-        P = P - K * S * K';
+        P = P - K_p * S_p * K_p';
         P = 1 / mu_k * assure_symmetry(P);
 
         %% 1 递推θ
@@ -193,7 +194,7 @@ for ibatch = 2:length(batch_frames)
 
         % 8    计算 theta， θ
         %% theta = theta + K * innovation;
-        theta = theta + K * innovation;
+        theta = theta + K_p * innovation_p;
         Theta_matrix(iseq,:) = theta;
 %         delta_theta = norm(K * innovation,1)
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
