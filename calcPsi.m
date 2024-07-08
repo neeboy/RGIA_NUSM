@@ -1,8 +1,8 @@
-function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,Ut,Tu,p,q,nhat,ni)
+function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat_p,Ut,Tu,p,q,nhat,ni)
 %% this p is not exactly the number of the whole output, but the number of
 %% the outputs being sampled at this moment.
 
-lentheta=(p+q)*nhat;
+lentheta = (p+q)*nhat;
 
 %% calcDtheta_A
 for j=1:lentheta
