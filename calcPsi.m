@@ -1,8 +1,9 @@
-function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat_p,Ut,Tu,p,q,nhat,ni)
+function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,idx_y_p,Ut,Tu,p,q,nhat,ni)
 %% this p is not exactly the number of the whole output, but the number of
 %% the outputs being sampled at this moment.
 
 lentheta = (p+q)*nhat;
+p_p = length(idx_y_p);
 
 %% calcDtheta_A
 for j=1:lentheta
@@ -46,7 +47,7 @@ end
 
 %% calcDtheta_C
 Dtheta_C=[];
-for i=1:p
+for i=idx_y_p
     Dtheta_Ci=[];
     for j=1:lentheta
         pjC=[zeros(1,nhat), Chat(i,:)];
@@ -57,11 +58,11 @@ end
 
 %% calcDtheta_D
 
-Dtheta_D=zeros(p*lentheta,q);
+Dtheta_D=zeros(p_p*lentheta,q);
 
 aux_model = ss(Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D);
 
 %% calc Dtheta_y;%%Dtheta_C*e^Dtheta_A*Dtheta_X_previous+integrate(Dtheta_A*Dtheta_B*u)Dtheta_+Dtheta_D*u;
 [Dtheta_y, ~, Dtheta_Xs]=lsim(aux_model,Ut,Tu,Dtheta_X_previous);
-Psi=reshape(Dtheta_y(end,:)',lentheta,p);
+Psi=reshape(Dtheta_y(end,:)',lentheta,p_p);
 % Dtheta_X=Dtheta_Xs(end,:)';

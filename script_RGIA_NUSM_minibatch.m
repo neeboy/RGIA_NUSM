@@ -37,7 +37,7 @@ sysparam.q = 3; % inputs   %输入维数
 q = sysparam.q;
 sysparam.fastTs = 0.1;   %%% related with IST OST  快采样时间
 fastTs = sysparam.fastTs;
-sysparam.Tend = 10000 * fastTs;  % 总仿真时间
+sysparam.Tend = 20000 * fastTs;  % 总仿真时间
 if DEBUG
     sysparam.Tend = 1000 * fastTs;
 end
@@ -108,10 +108,12 @@ time = 0:fastTs:Tend;
 
 KalmanFilter = true %
 [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
+Theta_matrix(end,:)
 plot_figures
 
 KalmanFilter = false %
 [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+Theta_matrix(end,:)
 plot_figures
 
 

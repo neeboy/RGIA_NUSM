@@ -21,7 +21,7 @@ Sigma_x = 0.05 * eye(nhat); %% state 状态噪声方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.01;  % 参数的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.0005;  % 参数的递推,这个参数很重要，大了数值计算容易崩
 
 %%%% begin iteration %%%%
 disp('开始递推...');
@@ -36,7 +36,12 @@ Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
-for iseq = idx_y_seq(2:end)'
+for iseq = 2:length(idx_y_seq)
+    %% rho_k = 1/iseq;  % 控制mu_k
+    rho_k = 0.002;  % 控制mu_k
+    %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
+    mu_k = 1- rho_k;
+
     idx_y_simu_batch = iseq-1:iseq;
     idx_ux_simu_batch = idx_y_seq(iseq-1):idx_y_seq(iseq);
 
@@ -48,10 +53,6 @@ for iseq = idx_y_seq(2:end)'
         J = 0;
         sample_count = 0;
     end
-    %% rho_k = 1/iseq;  % 控制mu_k
-    rho_k = 0.001;  % 控制mu_k
-    %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
-    mu_k = 1- rho_k;
     %% 计算 index for states iteration
     % 输入数据
     time_batch = time(idx_ux_simu_batch);
@@ -63,6 +64,12 @@ for iseq = idx_y_seq(2:end)'
 
     %% 1 计算 y_pred, 计算输出估计值 y_pred
     % 15    update Ahat,Bhat,Chat,Dhat，从θ更新到ABCD
+    %% data_NUSM里记录了y在此刻有哪些点是被采样了，哪些没有
+    idx_fast_y_seq = idx_y_seq(iseq);
+    idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:));
+    p_p = length(idx_y_p);
+    Chat_p = Chat(idx_y_p,:);
+
     Ahat_prev = Ahat;
     Bhat_prev = Bhat;
     for i = 1:p
@@ -70,27 +77,18 @@ for iseq = idx_y_seq(2:end)'
             Ahat(i*ni,j) = theta((i-1)*nhat+j);
         end
     end
-    for i = 1:nhat
-        for j = 1:q
-            Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+    if isempty(find(real(eig(Ahat)) > -0.1,1))
+        for i = 1:nhat
+            for j = 1:q
+                Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
+            end
         end
+        identmodel = ss(Ahat,Bhat,Chat,Dhat);
+    else
+        Ahat = Ahat_prev;
     end
-    %% data_NUSM里记录了y在此刻有哪些点是被采样了，哪些没有
-    idx_fast_y_seq = idx_y_seq(iseq);
-    idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:))';
-    p_p = length(idx_y_p);
-    Chat_p = Chat(idx_y_p,:);
     identmodel = ss(Ahat,Bhat,Chat,Dhat);
-%%    if isempty(find(real(eig(Ahat)) > -0.1,1))
-%%        for i = 1:nhat
-%%            for j = 1:q
-%%                Bhat(i,j) = theta(p*nhat+(i-1)*q+j);
-%%            end
-%%        end
-%%        identmodel = ss(Ahat,Bhat,Chat,Dhat);
-%%    else
-%%        Ahat = Ahat_prev;
-%%    end
+
 
 
     %% 状态和输出的仿真（预报值）
@@ -127,14 +125,13 @@ for iseq = idx_y_seq(2:end)'
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Ψ_p(k) = \bar{C}_p e^{\bar{A}_p ΔT{k}) +
     %          \bar{C}_p int e^{\bar{A}_p ΔT{k}) \bar{B}_p u_p (τ) d(τ)            (I.5)
-    [~, Dtheta_y__, Dtheta_X__] = calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat_p,Ut,relative_time_batch,p,q,nhat,ni)
+    [Psi_p, Dtheta_y__, Dtheta_X__] = calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,idx_y_p,Ut,relative_time_batch,p,q,nhat,ni);
     Dtheta_X_matrix(idx_y_pred_batch,:) = Dtheta_X__(rel_idx_ux_pred_batch, :);
-    Dtheta_y = Dtheta_y__(rel_idx_ux_pred_batch, :);
 
     %% 0    计算新息(虽然是第二个公式，但新息要先算)
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %% \tilde{y}_p(k) = y(k) - \hat{y}(k|θ(k-1))                               (I.2)
-    innovation_p = (yseq(iseq,idx_y_p) - y_preds)';
+    innovation_p = (yseq(iseq,idx_y_p) - y_preds(idx_y_p))';
     innovation = zeros(p,1);  %for 计算 Sigma_y
     innovation(idx_y_p) = innovation_p;
     %% 顺便计算一下代价函数    计算 J，代价函数
@@ -145,8 +142,6 @@ for iseq = idx_y_seq(2:end)'
     DeltaJ =  innovation_p' * innovation_p;
     J = J + DeltaJ;
     sample_count = sample_count + length(idx_y_p);
-
-    Psi_p=reshape(Dtheta_y,lentheta,p_p);
 
     %% 算法(I)公式要倒着执行
     %% 4    计算 Σ_y, 输出噪声方差估计
@@ -196,9 +191,9 @@ for iseq = idx_y_seq(2:end)'
     %% theta = theta + K * innovation;
     delta_theta = K_p * innovation_p;
     delta_theta_norm = norm(delta_theta,1);
-%%        if delta_theta_norm > 0.02
-%%            continue
-%%        end
+%     if delta_theta_norm > 0.1
+%         continue
+%     end
     theta = theta + delta_theta;
     Theta_matrix(iseq,:) = theta;
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
