@@ -21,24 +21,22 @@ Sigma_x = 0.05 * eye(nhat); %% state 状态噪声方差
 P = 0.01 * eye(lentheta);  %% theta 参数协方差
 Px = 0.01 * eye(nhat);  %% states 状态方差
 
-rho  = 0.0005;  % 参数的递推,这个参数很重要，大了数值计算容易崩
+rho  = 0.001;  % 参数的递推,这个参数很重要，大了数值计算容易崩
 
 %%%% begin iteration %%%%
 disp('开始递推...');
 x_preds = zeros(length(t_y_seq),nhat);
 x_hats = zeros(length(t_y_seq),nhat);
-y_preds = zeros(length(t_y_seq),p);
 % Ψ 是 估计值yhat对θ一阶导 Jacobi矩阵的近似
 % D_θ Y 和 D_θ X， 这两个是辅助模型的Y和X
 Dtheta_X_matrix = zeros(length(t_y_seq), 2*lentheta*nhat);
-Dtheta_Y_matrix = zeros(length(t_y_seq),lentheta*p);
 
 Theta_matrix = zeros(length(t_y_seq),length(theta));
 Theta_matrix(1,:) = theta';
 
 for iseq = 2:length(idx_y_seq)
     %% rho_k = 1/iseq;  % 控制mu_k
-    rho_k = 0.002;  % 控制mu_k
+    rho_k = 0.005;  % 控制mu_k
     %% μ(k) = ρ(k-1)*(1-ρ(k))/ρ(k), 当ρ(k)是常数时 μ(k) = 1-ρ(k)
     mu_k = 1- rho_k;
 
@@ -67,8 +65,6 @@ for iseq = 2:length(idx_y_seq)
     %% data_NUSM里记录了y在此刻有哪些点是被采样了，哪些没有
     idx_fast_y_seq = idx_y_seq(iseq);
     idx_y_p = find(data_NUSM.output_downsample(idx_fast_y_seq,:));
-    p_p = length(idx_y_p);
-    Chat_p = Chat(idx_y_p,:);
 
     Ahat_prev = Ahat;
     Bhat_prev = Bhat;
@@ -125,7 +121,7 @@ for iseq = 2:length(idx_y_seq)
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     % Ψ_p(k) = \bar{C}_p e^{\bar{A}_p ΔT{k}) +
     %          \bar{C}_p int e^{\bar{A}_p ΔT{k}) \bar{B}_p u_p (τ) d(τ)            (I.5)
-    [Psi_p, Dtheta_y__, Dtheta_X__] = calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,idx_y_p,Ut,relative_time_batch,p,q,nhat,ni);
+    [Psi, ~, Dtheta_X__] = calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,1:p,Ut,relative_time_batch,p,q,nhat,ni);
     Dtheta_X_matrix(idx_y_pred_batch,:) = Dtheta_X__(rel_idx_ux_pred_batch, :);
 
     %% 0    计算新息(虽然是第二个公式，但新息要先算)
@@ -139,7 +135,7 @@ for iseq = 2:length(idx_y_seq)
     % Lambda__ = pinv(Sigma_y);
     % Lambda = assure_symmetry(Lambda__);
     % DeltaJ =  innovation'* Lambda *innovation;
-    DeltaJ =  innovation_p' * innovation_p;
+    DeltaJ =  innovation' * innovation;
     J = J + DeltaJ;
     sample_count = sample_count + length(idx_y_p);
 
@@ -149,24 +145,22 @@ for iseq = 2:length(idx_y_seq)
     %% Σ_p(k) = Σ_p(k-1) + ρ * [\tilde{y}_p(k) * \tilde{y}_p^T(k) - S_p(k-1)]   (I.4)
     %% Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
     %% Sigma_y = assure_symmetry(Sigma_y);
-    Sigma_y_p = Sigma_y(idx_y_p,idx_y_p);
-    Sigma_y_p = (1-rho) * Sigma_y_p + rho * (innovation_p * innovation_p');
-    Sigma_y_p = assure_symmetry(Sigma_y_p);
-    Sigma_y(idx_y_p,idx_y_p) = Sigma_y_p;
+    Sigma_y = (1-rho) * Sigma_y + rho * (innovation * innovation');
+    Sigma_y = assure_symmetry(Sigma_y);
 
     %% 5    计算S, 中间变量
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %% S_p(k) = Ψ_p^T(k) * P_p(k-1) * Ψ_p(k) + μ(k) * Σ_p(k)                   (I.5)
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    S_p = Psi_p' * P * Psi_p + mu_k * Sigma_y_p;
+    S = Psi' * P * Psi + mu_k * Sigma_y;
 
     %% 3    计算参数递推增益
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %% K_p(k) = P_p(k-1) * Ψ_p^{-1}(k) S^{-1}(k)                               (I.3)
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    invS_p__ = pinv(S_p);
-    invS_p = assure_symmetry(invS_p__);
-    K_p = P * Psi_p * invS_p;
+    invS__ = pinv(S);
+    invS = assure_symmetry(invS__);
+    K = P * Psi * invS;
 
     %% 4    计算P
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -180,7 +174,7 @@ for iseq = 2:length(idx_y_seq)
     %%   = P_prev - P_prev * Psi * (Sigma_y^-1^-1 + Psi' * P_prev^-1^-1 * Psi)^-1 * Psi' * P_prev
     %%   = (P_prev^-1 + Psi * Sigma_y^-1 * Psi')^-1
 
-    P = P - K_p * S_p * K_p';
+    P = P - K * S * K';
     P = 1 / mu_k * assure_symmetry(P);
 
     %% 1 递推θ
@@ -189,7 +183,7 @@ for iseq = 2:length(idx_y_seq)
 
     % 8    计算 theta， θ
     %% theta = theta + K * innovation;
-    delta_theta = K_p * innovation_p;
+    delta_theta = K * innovation;
     delta_theta_norm = norm(delta_theta,1);
 %     if delta_theta_norm > 0.1
 %         continue
@@ -210,23 +204,23 @@ for iseq = 2:length(idx_y_seq)
         %% 11   计算 Kalman Gain (k) Kalman增益
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% K_x(k) = P_pred(k) C^T(k)(C(k) P_pred(k-1) C^T(k) + Σ_y(k))^{-1}     (II.2)
-        Sx_p__ = Chat_p * Px_pred * Chat_p' + Sigma_y_p;
-        Sx_p = assure_symmetry(Sx_p__);
-        KG_p = Px_pred * Chat_p' * pinv(Sx_p);
+        Sx__ = Chat * Px_pred * Chat' + Sigma_y;
+        Sx = assure_symmetry(Sx__);
+        KG = Px_pred * Chat' * pinv(Sx);
 
         %% 13    计算 P(t+Δ,t+Δ)  状态方差估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% P_x_hat(k) = (I - K_p(k)C(k))P_pred(k)                               (II.3)
         % Px = (eye(nhat) - KG * Chat) * Px_pred;
         %% 同上，Px也可以由矩阵反演公式改写成
-        Px = Px_pred - KG_p * Sx_p * KG_p';
+        Px = Px_pred - KG * Sx * KG';
         Px = assure_symmetry(Px);
 
         %% 12    计算 \hat{x}(t+Δ) Kalman状态估计
         %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
         %% \hat{x}(k) = \tilde{x}(k) + K(k) \tilde{y}(k)                        (II.4)
         x_pred = x_preds(iseq,:)';
-        x_hat = x_pred + KG_p * innovation_p;
+        x_hat = x_pred + KG * innovation;
         x_hats(iseq,:) = x_hat';
 
 %%            %% 14 计算 Σ_x, 状态噪声方差估计
@@ -239,13 +233,13 @@ for iseq = 2:length(idx_y_seq)
 end
 
 P
-K_p
-Psi_p
+K
+Psi
 Sigma_y
 
 if KalmanFilter
     Px
-    KG_p
+    KG
 end
 
 if DEBUG

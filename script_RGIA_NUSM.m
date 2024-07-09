@@ -70,12 +70,12 @@ OST_factors=[3 5 8]; % 各维度平均采样时间和fastTs的比值
 
 save_file = sprintf("data_NUSM_%s.mat",sysparam.downsampling_type);
 
-[data_NUSM, IOdata] = gen_model_data_3I3O(sysparam,IST_factors,OST_factors);
-fastInput = IOdata.Input;
-fastOutput = IOdata.Output;
-X = IOdata.X;
-save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X", "IOdata")
-% load(save_file)
+% [data_NUSM, IOdata] = gen_model_data_3I3O(sysparam,IST_factors,OST_factors);
+% fastInput = IOdata.Input;
+% fastOutput = IOdata.Output;
+% X = IOdata.X;
+% save(save_file, 'data_NUSM', 'fastInput', 'fastOutput', "sysparam", "X", "IOdata")
+load(save_file)
 
 
 
@@ -107,13 +107,37 @@ time = 0:fastTs:Tend;
 %%plot_figures
 
 KalmanFilter = true %
-[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
-Theta_matrix(end,:)
+[Theta_matrix1, identmodel1, x_preds1, x_hats1] = iteration_RGIA_NUSM_p(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
+Theta_matrix = Theta_matrix1;
+identmodel = identmodel1;
+x_preds = x_preds1;
+x_hats = x_hats1;
+Theta_matrix1(end,:)
 plot_figures
 
 KalmanFilter = false %
-[Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
-Theta_matrix(end,:)
+[Theta_matrix2, identmodel2, x_preds2, x_hats2] = iteration_RGIA_NUSM_p(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+Theta_matrix = Theta_matrix2;
+identmodel = identmodel2;
+x_preds = x_preds2;
+x_hats = x_hats2;
+Theta_matrix2(end,:)
 plot_figures
 
+KalmanFilter = true %
+[Theta_matrix3, identmodel3, x_preds3, x_hats3] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter,DEBUG);
+Theta_matrix = Theta_matrix3;
+identmodel = identmodel3;
+x_preds = x_preds3;
+x_hats = x_hats3;
+Theta_matrix3(end,:)
+plot_figures
 
+KalmanFilter = false %
+[Theta_matrix4, identmodel4, x_preds4, x_hats4] = iteration_RGIA_NUSM(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG);
+Theta_matrix = Theta_matrix4;
+identmodel = identmodel4;
+x_preds = x_preds4;
+x_hats = x_hats4;
+Theta_matrix4(end,:)
+plot_figures
