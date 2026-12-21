@@ -6,6 +6,8 @@
 
 主脚本对同一份数据运行四组实验，用于比较两种处理缺失观测的方式，以及启用卡尔曼滤波（KF）对参数和状态估计的影响。示例固定 `C = eye(3)`、`D = zeros(3)`，共估计 18 个参数。
 
+如果您在研究中使用本项目的代码、算法实现或实验结果，请引用[下方论文](#论文引用)。
+
 ## 快速开始
 
 使用 MATLAB 和 Control System Toolbox（`ss`、`pole`、`lsim`）。将 MATLAB 当前文件夹切换到仓库根目录，确保目录可写。运行前请保存工作区和图窗，主脚本开头会执行 `clear` 和 `close all`。
@@ -115,6 +117,24 @@ modelPoles = pole(identmodel1)
 - [iteration_RGIA_NUSM_v1.m](iteration_RGIA_NUSM_v1.m) 是主脚本中已注释的另一版实现。[identified_poles.mlx](identified_poles.mlx) 使用手填矩阵比较极点，不会自动读取本次运行结果。
 - 当前递推结构固定每路结构指数 `ni = 1`，绘图代码也写死了三阶状态。更换系统维度时需同步检查初始化、参数布局、灵敏度计算和绘图。
 - 主脚本预留了 GNU Octave 分支，启用时会加载 `control` 包并选择 `gnuplot`。完整流程及图形保存的兼容性尚未验证。
+
+## 论文引用
+
+If you use this code, its implementation of the algorithm, or the experimental results in your research, please cite the following paper.
+
+Ni, Boyi & Xiao, Deyun (2009). A recursive identification method for non-uniformly sampled systems. *Acta Automatica Sinica*, *35*(12), 1520–1527.
+
+```bibtex
+@article{NiXiao2009Recursive,
+  author  = {Ni, Boyi and Xiao, Deyun},
+  title   = {A recursive identification method for non-uniformly sampled systems},
+  journal = {Acta Automatica Sinica},
+  year    = {2009},
+  volume  = {35},
+  number  = {12},
+  pages   = {1520--1527}
+}
+```
 
 ## 许可证
 
