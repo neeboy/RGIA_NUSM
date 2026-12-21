@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function plot_identified_eigvalue(t_y_seq, eigvec, eigA, Tend, KF, DS_type)
     figure
     hold on

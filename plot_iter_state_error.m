@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function plot_iter_state_error(data_NUSM, t_y_seq, idx_y_seq, X, X_hat, KF)
     time = data_NUSM.Input{1}.time;
     DS_type = data_NUSM.downsampling_type;

@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function [Theta_matrix, identmodel, x_preds, x_hats] = iteration_RGIA_NUSM_p(data_NUSM, sysparam, idx_y_seq, t_y_seq, yseq, useq, KalmanFilter, DEBUG)
 
 p = sysparam.p;

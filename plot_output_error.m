@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function plot_output_error(data_NUSM, yhatvec,KF)
     figure
     hold on

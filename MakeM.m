@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function Mserial = MakeM(CPN)
 % MAKEM create a M-series with seed CPN
 % Mserial = MakeM(CPN)

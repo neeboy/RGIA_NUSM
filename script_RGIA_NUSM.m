@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % $$$ 这个脚本的非均匀采样辨识，针对输入为快采样，输出是非均匀。
 % $$$ "general recursive identification algorithm for NUSM (non uniformly sampled multirate systems).

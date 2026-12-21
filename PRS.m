@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function Mserial=PRS(Mcyclebit)
 % PRS create a Pseudo random sequence
 Mcycle=power(2,Mcyclebit)-1;

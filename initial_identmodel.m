@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function [theta, Ahat, Bhat, Chat, Dhat] =initial_identmodel(p,q,nhat,SI)
 for i=1:p
 	RI(i)=sum(SI(1:i));  %% row index

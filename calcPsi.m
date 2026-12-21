@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function [Psi, Dtheta_y,Dtheta_Xs,Dtheta_A,Dtheta_B,Dtheta_C,Dtheta_D]=calcPsi(Dtheta_X_previous,Ahat,Bhat,Chat,idx_y_p,Ut,Tu,p,q,nhat,ni)
 %% this p is not exactly the number of the whole output, but the number of
 %% the outputs being sampled at this moment.

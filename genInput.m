@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function Input0=genInput(sysparam,type,omega)
 % GENOUTPUT function used to generate input signal through a
 % combination of simple signals

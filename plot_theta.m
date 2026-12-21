@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function plot_theta(t_y_seq, Theta_matrix, Tend, theta0, KF, DS_type)
     figure
     hold

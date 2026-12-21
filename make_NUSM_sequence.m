@@ -1,3 +1,7 @@
+% Copyright (c) 2006-2026 Boyi Ni
+% SPDX-License-Identifier: LicenseRef-MITNC-1.0
+% See LICENSE for the full license terms.
+
 function [idx_y_seq, t_y_seq, yseq, useq] = make_NUSM_sequence(data_NUSM,p,q)
 
     idx_y_seq = 1;
