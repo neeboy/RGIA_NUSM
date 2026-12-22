@@ -1,26 +1,72 @@
-# RGIA_NUSM
+# RGIA_NUSM：A Recursive Identification Method for Non-uniformly Sampled Systems （非均匀采样系统的一种递推辨识方法）
 
 **简体中文** · [English](README.en.md)
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-非均匀采样多速率系统（NUSM）的随机递推辨识实验。项目用 MATLAB 仿真一个三阶、三输入、三输出的连续时间线性系统，在输入按固定快周期采集、输出仅部分通道可观测的条件下，递推估计状态矩阵 `A` 和输入矩阵 `B`。
+非均匀采样多速率系统（NUSM）的随机递推辨识项目。在输入按固定快周期采集、输出仅部分通道可观测的条件下，递推估计连续时间状态空间模型的状态矩阵 `A` 和输入矩阵 `B`。
 
-主脚本对同一份数据运行四组实验，用于比较两种处理缺失观测的方式，以及启用卡尔曼滤波（KF）对参数和状态估计的影响。示例固定 `C = eye(3)`、`D = zeros(3)`，共估计 18 个参数。
+仓库包含两套实现：原 MATLAB 实现（`src_matlab/`，默认三阶 3 输入 × 3 输出示例，`C = eye(3)`、`D = zeros(3)`，共 18 个待估参数）和模块化 Julia 实现（`src/`，支持任意状态阶数及非方阵输入/输出维度，见下方说明）。
+
+每次实验对同一份数据运行四组配置，用于比较两种处理缺失观测的方式（`partial` 仅观测通道更新、`full` 缺失新息置零的全通道更新），以及启用卡尔曼滤波（KF）状态校正的影响。
 
 如果您在研究中使用本项目的代码、算法实现或实验结果，请引用[下方论文](#论文引用)。
 
-[代码逻辑与递推辨识原理](docs/algorithm.md)介绍了采样时刻对齐、参数更新和卡尔曼滤波的计算过程。
+[代码逻辑与递推辨识原理](docs/algorithm.md)介绍了 MATLAB 实现的采样时刻对齐、参数更新和卡尔曼滤波计算过程。
+
+## Julia 实现（推荐快速上手）
+
+Julia 版要求 Julia ≥ 1.10，数值核心、绘图和测试仅使用标准库，无需 MATLAB 工具箱或第三方包，也无需手工建立 `.mat` 缓存或操作工作区：
+
+```sh
+# 运行全部自动化测试（158 项，含 MITNC-1.0 许可证头检查）
+julia --project=. -e 'using Pkg; Pkg.test()'
+
+# 3×3 基准系统：快速检查（Tend = 100 s）与完整规模实验（Tend = 2000 s，20 张 SVG）
+julia --project=. scripts/run_experiment.jl --quick --figures --output results/quick
+julia --project=. scripts/run_experiment.jl --seed 0 --figures --output results/full
+
+# 随机 MIMO 实验：默认 4 输入 × 5 输出、4 阶状态（--inputs/--outputs/--order/--tend/--seed 可调）
+julia --project=. scripts/run_random_mimo.jl --inputs 4 --outputs 5 --order 4 --tend 100 --seed 123
+julia --project=. scripts/run_random_mimo.jl --inputs 4 --outputs 5 --order 4 --tend 2000 --seed 123 --output results/random_mimo_4x5_long
+```
+
+主要特性：
+
+- **通用维度参数化**：参数长度推广为 `n0 × (n0 + q)`（A、B 按行展开）；`C`、`D` 作为已知矩阵固定，支持非单位 `C` 和非零 `D`。
+- **结果完整保留且不覆盖**：每次实验输出四组参数轨迹、实际接受参数、指标 `metrics.csv`、运行清单和 `experiment.jls` 快照；`run_random_mimo.jl` 额外保存 `A.csv`～`D.csv`、特征值 CSV 和真实响应图。四组共 20 张辨识 SVG 图按组别命名，不会像 MATLAB `.fig` 那样互相覆盖。
+- **自适应图形布局**：只有 1 个 subplot 的图自动使用 1100×680 画布撑满绘图区；多子图按通道数堆叠。可选用 `--input ms|sin|pr|st|rp|rd` 和 `--downsampling random|async|sync` 更换激励与采样模式。
+- **标准指标口径**：统一使用标准 RMSE（只在有效观测处统计输出误差）并保证返回模型与实际接受参数一致。
+
+详细文档：
+
+- [Julia 重构说明](docs/julia-migration.md)：函数与原 MATLAB 文件的对应关系、数值约定与复现方式。
+- [Julia 测试报告](docs/julia-test-report.md)：158 项自动化测试、灵敏度对中心差分验证与代码级验收。
+- [递推辨识实验报告](docs/experiment-report.md)：3×3 基准、4×5 随机 MIMO 短时长时对照的完整指标、配图与结论（配图已入库，GitHub 可直接查看）。
+
+### 关键实验结论速览
+
+- **3×3 基准（Tend = 2000 s）**：四组参数 MAE 为 0.0158～0.0276；开启 KF 可将递推状态 RMSE 从约 0.50～0.59 降至约 0.10，同时避免频繁稳定性回退。
+- **4×5 随机 MIMO（32 个待估参数）**：短时 Tend = 100 s 时参数远未收敛（MAE 0.77～0.92）；延长到 Tend = 2000 s 后，`partial + KF` 的 MAE 降至 **0.0259**。
+- **`full` 无 KF 存在隐蔽发散风险**：在长时 4×5 实验中，`full` 无 KF 的极点仍稳定、特征值偏差仅 0.167，但 A 矩阵元持续漂移使参数 MAE 高达 **6.12**。建议默认优先采用 **`partial + KF`**。
+
+## 目录结构
+
+- `src_matlab/`：原 MATLAB 实现（主脚本、递推、数据生成、绘图函数及 `identified_poles.mlx`）。
+- `src/`：Julia 包 `RGIANUSM` 的模块源码（纯 Julia，不含 MATLAB 文件）。
+- `scripts/`、`test/`：Julia 命令行实验脚本与自动化测试。
+- `docs/`：算法原理、代码审查、Julia 迁移说明、测试报告、实验报告及入库配图（`docs/figures/`）。
+- `results/`：Julia 实验输出（已加入 `.gitignore`，不入库）。
 
 ## 快速开始
 
-使用 MATLAB 和 Control System Toolbox（`ss`、`pole`、`lsim`）。将 MATLAB 当前文件夹切换到仓库根目录，确保目录可写。运行前请保存工作区和图窗，主脚本开头会执行 `clear` 和 `close all`。
+使用 MATLAB 和 Control System Toolbox（`ss`、`pole`、`lsim`）。将 MATLAB 当前文件夹切换到 `src_matlab/`（例如在仓库根目录启动 MATLAB 后执行 `cd src_matlab`），并确保该目录可写。`.mat` 缓存和 `.fig` 图形文件都会写入 `src_matlab/`。运行前请保存工作区和图窗，主脚本开头会执行 `clear` 和 `close all`。
 
 ### 首次运行
 
-[主脚本](script_RGIA_NUSM.m) 默认执行 `load(save_file)`。仓库忽略了 `*.mat`，首次运行需要生成 `data_NUSM_random.mat`。以下步骤无需改动源码。
+[主脚本](src_matlab/script_RGIA_NUSM.m) 默认执行 `load(save_file)`。仓库忽略了 `*.mat`，首次运行需要生成 `data_NUSM_random.mat`。以下步骤无需改动源码。
 
-1. 在 MATLAB 编辑器打开 `script_RGIA_NUSM.m`，在 `load(save_file)` 这一行设置断点，运行脚本。
+1. 在 MATLAB 编辑器打开 `src_matlab/script_RGIA_NUSM.m`，在 `load(save_file)` 这一行设置断点，运行脚本。
 2. 停在断点时，在命令窗口执行下列代码。此时模型参数和文件名已经初始化。
 
    ```matlab
@@ -38,7 +84,7 @@
 
 ### 重复实验
 
-已有匹配的缓存时，在 MATLAB 命令窗口运行以下命令。
+已有匹配的缓存且 MATLAB 当前文件夹为 `src_matlab/` 时，在 MATLAB 命令窗口运行以下命令。
 
 ```matlab
 script_RGIA_NUSM
@@ -48,7 +94,7 @@ script_RGIA_NUSM
 
 ## 实验配置
 
-在 [script_RGIA_NUSM.m](script_RGIA_NUSM.m) 中设置下列参数。表中的字段除单独列出的变量外均属于 `sysparam`。
+在 [script_RGIA_NUSM.m](src_matlab/script_RGIA_NUSM.m) 中设置下列参数。表中的字段除单独列出的变量外均属于 `sysparam`。
 
 | 参数 | 默认值 | 含义 |
 | --- | --- | --- |
@@ -62,7 +108,7 @@ script_RGIA_NUSM
 | 独立变量 `OST_factors` | `[3 5 8]` | 随机模式下各输出的平均采样间隔相对快周期的倍数 |
 | 独立变量 `DEBUG` | `false` | 设为 `true` 时缩短至 1000 个快采样间隔并打印调试信息 |
 
-[输出降采样](downsample_RGIA_NUSM.m) 支持三种模式。
+[输出降采样](src_matlab/downsample_RGIA_NUSM.m) 支持三种模式。
 
 | 模式 | 三输出示例中的采样规则 |
 | --- | --- |
@@ -74,10 +120,10 @@ script_RGIA_NUSM
 
 ## 递推过程与数据结构
 
-1. [gen_model_data_3I3O.m](gen_model_data_3I3O.m) 创建系统。[genIOforRGIA.m](genIOforRGIA.m) 逐步调用 `lsim` 并加入噪声，得到完整的输入、输出和状态轨迹，再按通道降采样。
-2. [make_NUSM_sequence.m](make_NUSM_sequence.m) 合并所有有观测的时刻，额外保留第一个快采样点用于初始化。递推从序列第 2 行开始。
-3. [initial_identmodel.m](initial_identmodel.m) 初始化模型。每次递推使用相邻观测时刻之间的完整输入预测状态，由 [calcPsi.m](calcPsi.m) 计算输出对参数的灵敏度，再用观测与预测的差更新参数。启用 KF 时，校正后的状态作为下一段预测的初值。
-4. [plot_figures.m](plot_figures.m) 用辨识模型重新仿真，比较参数、输出、递推状态、重新仿真的状态及极点实部。
+1. [gen_model_data_3I3O.m](src_matlab/gen_model_data_3I3O.m) 创建系统。[genIOforRGIA.m](src_matlab/genIOforRGIA.m) 逐步调用 `lsim` 并加入噪声，得到完整的输入、输出和状态轨迹，再按通道降采样。
+2. [make_NUSM_sequence.m](src_matlab/make_NUSM_sequence.m) 合并所有有观测的时刻，额外保留第一个快采样点用于初始化。递推从序列第 2 行开始。
+3. [initial_identmodel.m](src_matlab/initial_identmodel.m) 初始化模型。每次递推使用相邻观测时刻之间的完整输入预测状态，由 [calcPsi.m](src_matlab/calcPsi.m) 计算输出对参数的灵敏度，再用观测与预测的差更新参数。启用 KF 时，校正后的状态作为下一段预测的初值。
+4. [plot_figures.m](src_matlab/plot_figures.m) 用辨识模型重新仿真，比较参数、输出、递推状态、重新仿真的状态及极点实部。
 
 设 `N` 为快采样点数，`M = numel(t_y_seq)` 为含初始点的递推序列长度。
 
@@ -93,9 +139,9 @@ script_RGIA_NUSM
 
 | 工作区变量后缀 | 递推函数 | KF | 更新方式 |
 | --- | --- | --- | --- |
-| `1` | [iteration_RGIA_NUSM_p](iteration_RGIA_NUSM_p.m) | 开 | 仅用当前观测通道的灵敏度和协方差子矩阵 |
+| `1` | [iteration_RGIA_NUSM_p](src_matlab/iteration_RGIA_NUSM_p.m) | 开 | 仅用当前观测通道的灵敏度和协方差子矩阵 |
 | `2` | 同上 | 关 | 同上 |
-| `3` | [iteration_RGIA_NUSM](iteration_RGIA_NUSM.m) | 开 | 计算全部通道的灵敏度，未观测通道的新息置零 |
+| `3` | [iteration_RGIA_NUSM](src_matlab/iteration_RGIA_NUSM.m) | 开 | 计算全部通道的灵敏度，未观测通道的新息置零 |
 | `4` | 同上 | 关 | 同上 |
 
 每组保留 `Theta_matrix`（参数轨迹，`M × 18`）、`identmodel`（返回的状态空间模型）、`x_preds`（状态预测）和 `x_hats`（KF 校正状态）四类带编号变量。关闭 KF 时请查看 `x_preds`。无编号变量在脚本结束时对应第 4 组。
@@ -117,9 +163,9 @@ modelPoles = pole(identmodel1)
 
 ## 其他文件与适用范围
 
-- [genInput.m](genInput.m) 选择激励类型，默认调用 [multisin.m](multisin.m)。[PRS.m](PRS.m) 和 [MakeM.m](MakeM.m) 用于伪随机序列。`sin` 分支使用尚未定义的符号变量 `t`，直接切换可能报错。
-- [iteration_RGIA_NUSM_v1.m](iteration_RGIA_NUSM_v1.m) 是主脚本中已注释的另一版实现。[identified_poles.mlx](identified_poles.mlx) 使用手填矩阵比较极点，不会自动读取本次运行结果。
-- 当前递推结构固定每路结构指数 `ni = 1`，绘图代码也写死了三阶状态。更换系统维度时需同步检查初始化、参数布局、灵敏度计算和绘图。
+- [genInput.m](src_matlab/genInput.m) 选择激励类型，默认调用 [multisin.m](src_matlab/multisin.m)。[PRS.m](src_matlab/PRS.m) 和 [MakeM.m](src_matlab/MakeM.m) 用于伪随机序列。`sin` 分支使用尚未定义的符号变量 `t`，直接切换可能报错。
+- [iteration_RGIA_NUSM_v1.m](src_matlab/iteration_RGIA_NUSM_v1.m) 是主脚本中已注释的另一版实现。[identified_poles.mlx](src_matlab/identified_poles.mlx) 使用手填矩阵比较极点，不会自动读取本次运行结果。
+- 上述限制针对 `src_matlab/` 中的原 MATLAB 实现：递推结构固定每路结构指数 `ni = 1`，绘图代码写死三阶状态，更换维度需同步检查初始化、参数布局、灵敏度和绘图。Julia 版已放开维度和单位 `C` 的限制（支持任意状态阶数、非方阵输入/输出及已知非零 `D`）。
 - 主脚本预留了 GNU Octave 分支，启用时会加载 `control` 包并选择 `gnuplot`。完整流程及图形保存的兼容性尚未验证。
 
 ## 论文引用
@@ -142,4 +188,4 @@ Ni, Boyi & Xiao, Deyun (2009). A recursive identification method for non-uniform
 
 ## 许可证
 
-本项目采用 [MITNC-1.0 许可证](LICENSE)，包含适用对象限制和再分发条件，详见仓库内的许可证全文。
+本项目采用 [MITNC-1.0 许可证](LICENSE)，包含适用对象限制和再分发条件，详见仓库内的许可证全文。`src_matlab/` 下的 MATLAB 文件与 `src/`、`scripts/`、`test/` 下的全部 Julia 文件均在文件头声明 `SPDX-License-Identifier: LicenseRef-MITNC-1.0`。

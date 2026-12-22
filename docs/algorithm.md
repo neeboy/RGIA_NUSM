@@ -10,7 +10,7 @@
 
 ## 1. 从主脚本看整个实验
 
-[script_RGIA_NUSM.m](../script_RGIA_NUSM.m) 负责设置仿真真值、准备数据、调度四组实验和绘图。下图的虚线表示可选的数据生成路径。当前脚本默认直接加载已有文件，首次运行需按[首次运行说明](../README.md#首次运行)生成数据。
+[script_RGIA_NUSM.m](../src_matlab/script_RGIA_NUSM.m) 负责设置仿真真值、准备数据、调度四组实验和绘图。下图的虚线表示可选的数据生成路径。当前脚本默认直接加载已有文件，首次运行需按[首次运行说明](../README.md#首次运行)生成数据。
 
 ```mermaid
 flowchart TD
@@ -50,7 +50,7 @@ $$
 \dot x(t)=Ax(t)+Bu(t),\qquad y(t)=Cx(t)+Du(t),\qquad C=I_3,\quad D=0.
 $$
 
-[genIOforRGIA.m](../genIOforRGIA.m#L38) 在相邻快采样点之间调用 `lsim`。记本段末端的无噪声计算结果为 $\bar x_i,\bar y_i$，代码保存
+[genIOforRGIA.m](../src_matlab/genIOforRGIA.m#L38) 在相邻快采样点之间调用 `lsim`。记本段末端的无噪声计算结果为 $\bar x_i,\bar y_i$，代码保存
 
 $$
 X_i=\bar x_i+w_i,\qquad Y_i=\bar y_i+v_i,\qquad i=2,\ldots,N.
@@ -58,7 +58,7 @@ $$
 
 这里“无噪声”仅指尚未加入本步噪声。上一时刻存储的 $X_{i-1}$ 已包含历史过程噪声。本步 $w_i$ 会进入下一段的初值，而本步输出取自加入 $w_i$ 之前的仿真。首行状态来自随机初值，输出从第 2 行开始赋值，首行由 MATLAB 补零。
 
-[降采样函数](../downsample_RGIA_NUSM.m) 默认保留全部输入。随机模式下，三个输出在每个快采样点分别以 $1/3$、$1/5$、$1/8$ 的概率被保留。同步模式每三个快周期同时采三路，异步模式则按通道轮流采一路。
+[降采样函数](../src_matlab/downsample_RGIA_NUSM.m) 默认保留全部输入。随机模式下，三个输出在每个快采样点分别以 $1/3$、$1/5$、$1/8$ 的概率被保留。同步模式每三个快周期同时采三路，异步模式则按通道轮流采一路。
 
 ### 2.2 从快采样点到递推点
 
@@ -68,7 +68,7 @@ $$
 t_k=(i_k-1)h,\qquad \Delta_k=(i_k-i_{k-1})h.
 $$
 
-[make_NUSM_sequence.m](../make_NUSM_sequence.m) 取所有通道观测行号的并集，并强制保留第 1 行用于初始化。多个通道同时到达时只递推一次。即使第 1 行有观测，循环也从 $k=2$ 开始。
+[make_NUSM_sequence.m](../src_matlab/make_NUSM_sequence.m) 取所有通道观测行号的并集，并强制保留第 1 行用于初始化。多个通道同时到达时只递推一次。即使第 1 行有观测，循环也从 $k=2$ 开始。
 
 下表是一个手工构造的时间片段。掩码从左到右依次表示第 1、2、3 路，1 表示该通道有观测。
 
@@ -96,7 +96,7 @@ obs = find(data_NUSM.output_downsample(rows(end),:));  % 2
 
 ## 3. 一次递推的执行顺序
 
-[部分通道版](../iteration_RGIA_NUSM_p.m#L41)与[全通道版](../iteration_RGIA_NUSM.m#L41)共用以下执行顺序。每一轮都先确定本段要使用的模型，随后预测、计算灵敏度并更新参数。KF 开关只控制状态校正，关闭后参数仍然更新。
+[部分通道版](../src_matlab/iteration_RGIA_NUSM_p.m#L41)与[全通道版](../src_matlab/iteration_RGIA_NUSM.m#L41)共用以下执行顺序。每一轮都先确定本段要使用的模型，随后预测、计算灵敏度并更新参数。KF 开关只控制状态校正，关闭后参数仍然更新。
 
 ```mermaid
 flowchart TD
@@ -123,7 +123,7 @@ flowchart TD
 
 ## 4. 从参数向量到预测模型
 
-[initial_identmodel.m](../initial_identmodel.m) 按每个输出的结构指数初始化模型。当前 `ni = 1`，初始估计矩阵 $\hat A$ 对角元为 −0.5，非对角元为 0.003，$\hat B$ 所有元素均为 0.003。递推函数移除末尾对应 $D$ 的 9 个参数，剩下
+[initial_identmodel.m](../src_matlab/initial_identmodel.m) 按每个输出的结构指数初始化模型。当前 `ni = 1`，初始估计矩阵 $\hat A$ 对角元为 −0.5，非对角元为 0.003，$\hat B$ 所有元素均为 0.003。递推函数移除末尾对应 $D$ 的 9 个参数，剩下
 
 $$
 \theta=[a_{11},a_{12},a_{13},a_{21},\ldots,a_{33},
@@ -151,7 +151,7 @@ $$
 
 ## 5. calcPsi 如何计算参数灵敏度
 
-预测误差说明模型偏了多少。灵敏度说明微调某个参数会把预测输出推向哪个方向。[calcPsi.m](../calcPsi.m) 为每个参数构造一个辅助系统。
+预测误差说明模型偏了多少。灵敏度说明微调某个参数会把预测输出推向哪个方向。[calcPsi.m](../src_matlab/calcPsi.m) 为每个参数构造一个辅助系统。
 
 ### 5.1 单个参数对应六个状态
 
@@ -197,7 +197,7 @@ $$
 
 $d$ 是本轮实际用于计算的输出维数。第 2 节的例子中，部分通道版只取第 2 路，得到 $18\times1$ 的列向量。全通道版取三路，得到 $18\times3$ 的矩阵。
 
-**辅助状态与 KF 状态独立传递。** [主模型初值](../iteration_RGIA_NUSM_p.m#L99)可以来自 KF 校正结果，[辅助模型初值](../iteration_RGIA_NUSM_p.m#L124)取上一轮辅助系统的末端值。上述方程说明每个块的构造。要把它解释成整个闭环预测过程的精确梯度，还需考虑跨段的参数变化、状态校正与回退。
+**辅助状态与 KF 状态独立传递。** [主模型初值](../src_matlab/iteration_RGIA_NUSM_p.m#L99)可以来自 KF 校正结果，[辅助模型初值](../src_matlab/iteration_RGIA_NUSM_p.m#L124)取上一轮辅助系统的末端值。上述方程说明每个块的构造。要把它解释成整个闭环预测过程的精确梯度，还需考虑跨段的参数变化、状态校正与回退。
 
 ## 6. 缺失观测如何影响参数更新
 
@@ -205,7 +205,7 @@ $d$ 是本轮实际用于计算的输出维数。第 2 节的例子中，部分�
 
 令 $M_k$ 为从单位阵中抽取可见通道对应行得到的选择矩阵。以当前仅第 2 路可见为例，$M_k=[0\;1\;0]$。记实测值与该路预测值的差为 $\delta=y_2-\hat y_2$，这个差称为新息。
 
-| 计算量 | [部分通道版](../iteration_RGIA_NUSM_p.m#L132) | [全通道版](../iteration_RGIA_NUSM.m#L128) |
+| 计算量 | [部分通道版](../src_matlab/iteration_RGIA_NUSM_p.m#L132) | [全通道版](../src_matlab/iteration_RGIA_NUSM.m#L128) |
 | --- | --- | --- |
 | 新息 $e_k$ | 单个值 $\delta$ | 列向量 $[0,\delta,0]^\mathsf{T}$ |
 | 观测矩阵 $H_k$ | $M_k C$ | $C$ |
@@ -224,7 +224,7 @@ $$
 
 ### 6.2 从新息到参数修正
 
-$P$ 表示参数协方差，初值为 $0.01I_{18}$。`Sigma_y` 初值为 $0.01I_3$。下式中 $^\dagger$ 对应 `pinv`，[对称化函数](../assure_symmetry.m) 计算 $\operatorname{sym}(Z)=(Z+Z^\mathsf{T})/2$。
+$P$ 表示参数协方差，初值为 $0.01I_{18}$。`Sigma_y` 初值为 $0.01I_3$。下式中 $^\dagger$ 对应 `pinv`，[对称化函数](../src_matlab/assure_symmetry.m) 计算 $\operatorname{sym}(Z)=(Z+Z^\mathsf{T})/2$。
 
 $$
 \begin{aligned}
@@ -249,7 +249,7 @@ $$
 
 参数增益 $K_k$ 更新 18 个参数。状态增益 $G_k$ 更新 3 个状态。两者复用本次新息和更新后的 $R_k$，但分别维护参数协方差 `P` 和状态协方差 `Px`。
 
-[状态校正代码](../iteration_RGIA_NUSM_p.m#L205)以真实的观测间隔计算状态转移矩阵。记 $P^x$ 为状态协方差，初值为 $0.01I_3$，每个观测区间加入一次固定矩阵 $Q=0.05I_3$。
+[状态校正代码](../src_matlab/iteration_RGIA_NUSM_p.m#L205)以真实的观测间隔计算状态转移矩阵。记 $P^x$ 为状态协方差，初值为 $0.01I_3$，每个观测区间加入一次固定矩阵 $Q=0.05I_3$。
 
 $$
 \begin{aligned}
@@ -274,7 +274,7 @@ $$
 | KF 在这一步改了多少？ | `x_hats1(k,:) - x_preds1(k,:)` | 同一递推时刻的校正量，关闭 KF 时无此含义 |
 | 参数如何变化？ | `Theta_matrix1`，大小为 $M\times18$ | 前 9 列是 A，后 9 列是 B |
 | 递推状态与真值相差多少？ | `X(idx_y_seq,:) - x_hats1` | 先把快网格真值对齐到递推点 |
-| 最终模型能否重现实验输出？ | [plot_figures.m](../plot_figures.m#L12) 的 `lsim` | 用最终模型重新仿真整段输入，与在线预测轨迹分开解释 |
+| 最终模型能否重现实验输出？ | [plot_figures.m](../src_matlab/plot_figures.m#L12) 的 `lsim` | 用最终模型重新仿真整段输入，与在线预测轨迹分开解释 |
 | 返回模型有哪些极点？ | `pole(identmodel1)` | 图中只显示历次参数对应极点的实部 |
 
 可用以下代码检查参数历史末行与模型对象是否一致。
@@ -287,11 +287,11 @@ gap_A = norm(A_last - identmodel1.A, 'fro')
 gap_B = norm(B_last - identmodel1.B, 'fro')
 ```
 
-[循环末尾](../iteration_RGIA_NUSM_p.m#L266)只根据末行重建 B，A 保留最后一次预测使用的矩阵。因此 `gap_A` 可能非零。报告模型性能时要说明使用哪一组矩阵。
+[循环末尾](../src_matlab/iteration_RGIA_NUSM_p.m#L266)只根据末行重建 B，A 保留最后一次预测使用的矩阵。因此 `gap_A` 可能非零。报告模型性能时要说明使用哪一组矩阵。
 
 ### 结果解释的边界
 
-- **误差口径。** 循环日志的 `sqrt(J/sample_count)` 是一段观测新息的均方根。[绘图脚本](../plot_figures.m#L20)中的 `std_y`、`std_iter_x` 和 `std_x` 使用 $\sqrt{\lVert E\rVert_F/n}$。若需要标准均方根误差，应对相同的 $n$ 个有效残差计算 $\lVert E\rVert_F/\sqrt n$。
+- **误差口径。** 循环日志的 `sqrt(J/sample_count)` 是一段观测新息的均方根。[绘图脚本](../src_matlab/plot_figures.m#L20)中的 `std_y`、`std_iter_x` 和 `std_x` 使用 $\sqrt{\lVert E\rVert_F/n}$。若需要标准均方根误差，应对相同的 $n$ 个有效残差计算 $\lVert E\rVert_F/\sqrt n$。
 - **噪声口径。** 仿真按快步注入方差为 $0.05^2$ 的过程噪声，KF 按观测区间加入固定的 $Q$。两者对应的时间尺度和数值都不同。复现实验时应同时记录。
 - **结果保存。** 无编号变量最终对应第 4 组。图文件名只区分采样模式和 KF 开关，第 3、4 组会覆盖第 1、2 组同名图。保留全部图的操作见 [README](../README.md#四组结果怎么读)。
 

@@ -10,7 +10,7 @@ This guide follows that example through the MATLAB code. The equations describe 
 
 ## 1. How the main script runs the experiments
 
-[script_RGIA_NUSM.m](../script_RGIA_NUSM.m) defines the reference system, prepares the data, runs four experiments, and plots the results. The dashed arrow marks the optional data generation path. By default, the script loads an existing file. Follow the [first-run instructions](../README.en.md#first-run) to create it.
+[script_RGIA_NUSM.m](../src_matlab/script_RGIA_NUSM.m) defines the reference system, prepares the data, runs four experiments, and plots the results. The dashed arrow marks the optional data generation path. By default, the script loads an existing file. Follow the [first-run instructions](../README.en.md#first-run) to create it.
 
 ```mermaid
 flowchart TD
@@ -50,7 +50,7 @@ $$
 \dot x(t)=Ax(t)+Bu(t),\qquad y(t)=Cx(t)+Du(t),\qquad C=I_3,\quad D=0.
 $$
 
-[genIOforRGIA.m](../genIOforRGIA.m#L38) calls `lsim` between consecutive fast samples. Let $\bar x_i,\bar y_i$ denote the endpoint values before this step’s noise is added. The code stores
+[genIOforRGIA.m](../src_matlab/genIOforRGIA.m#L38) calls `lsim` between consecutive fast samples. Let $\bar x_i,\bar y_i$ denote the endpoint values before this step’s noise is added. The code stores
 
 $$
 X_i=\bar x_i+w_i,\qquad Y_i=\bar y_i+v_i,\qquad i=2,\ldots,N.
@@ -58,7 +58,7 @@ $$
 
 The initial state $X_{i-1}$ for this interval already includes earlier process noise. The current disturbance $w_i$ enters the next interval through its initial state. The current output comes from the simulation before adding $w_i$. The first state is random. Output assignments begin at row 2, so MATLAB fills row 1 with zeros.
 
-The [downsampling function](../downsample_RGIA_NUSM.m) keeps all inputs by default. In random mode, it retains the three outputs at each fast sample with probabilities $1/3$, $1/5$, and $1/8$, respectively. Synchronous mode samples all three channels every three fast periods. Asynchronous mode cycles through the channels one at a time.
+The [downsampling function](../src_matlab/downsample_RGIA_NUSM.m) keeps all inputs by default. In random mode, it retains the three outputs at each fast sample with probabilities $1/3$, $1/5$, and $1/8$, respectively. Synchronous mode samples all three channels every three fast periods. Asynchronous mode cycles through the channels one at a time.
 
 ### 2.2 Mapping fast samples to updates
 
@@ -68,7 +68,7 @@ $$
 t_k=(i_k-1)h,\qquad \Delta_k=(i_k-i_{k-1})h.
 $$
 
-[make_NUSM_sequence.m](../make_NUSM_sequence.m) takes the union of the observed row indices across channels and always includes row 1 for initialization. Simultaneous observations trigger a single update. The loop starts at $k=2$ even if the first row contains measurements.
+[make_NUSM_sequence.m](../src_matlab/make_NUSM_sequence.m) takes the union of the observed row indices across channels and always includes row 1 for initialization. Simultaneous observations trigger a single update. The loop starts at $k=2$ even if the first row contains measurements.
 
 In this illustrative sequence, the mask lists channels 1, 2, and 3 from left to right. A 1 marks an observation.
 
@@ -96,7 +96,7 @@ obs = find(data_NUSM.output_downsample(rows(end),:));  % 2
 
 ## 3. Execution order within one update
 
-Both the [observed-channel implementation](../iteration_RGIA_NUSM_p.m#L41) and the [all-channel implementation](../iteration_RGIA_NUSM.m#L41) follow this sequence. Each iteration selects the model for the interval, predicts the output, computes sensitivities, and updates the parameters. Turning off the KF skips state correction only.
+Both the [observed-channel implementation](../src_matlab/iteration_RGIA_NUSM_p.m#L41) and the [all-channel implementation](../src_matlab/iteration_RGIA_NUSM.m#L41) follow this sequence. Each iteration selects the model for the interval, predicts the output, computes sensitivities, and updates the parameters. Turning off the KF skips state correction only.
 
 ```mermaid
 flowchart TD
@@ -123,7 +123,7 @@ Both paths use the same matrices and input segment. The two `lsim` calls execute
 
 ## 4. From the parameter vector to the prediction model
 
-[initial_identmodel.m](../initial_identmodel.m) builds the model from each output’s structure index. With `ni = 1`, the initial $\hat A$ has −0.5 on the diagonal and 0.003 elsewhere. Every entry of $\hat B$ is 0.003. The identification function removes the nine trailing entries for $D$, leaving
+[initial_identmodel.m](../src_matlab/initial_identmodel.m) builds the model from each output’s structure index. With `ni = 1`, the initial $\hat A$ has −0.5 on the diagonal and 0.003 elsewhere. Every entry of $\hat B$ is 0.003. The identification function removes the nine trailing entries for $D$, leaving
 
 $$
 \theta=[a_{11},a_{12},a_{13},a_{21},\ldots,a_{33},
@@ -151,7 +151,7 @@ The code calls `lsim` on the full input segment and retains the final state and 
 
 ## 5. How calcPsi computes parameter sensitivities
 
-The prediction error measures the discrepancy between model and observation. Sensitivities tell us how a small parameter change affects the predicted output. [calcPsi.m](../calcPsi.m) builds an auxiliary system for each parameter.
+The prediction error measures the discrepancy between model and observation. Sensitivities tell us how a small parameter change affects the predicted output. [calcPsi.m](../src_matlab/calcPsi.m) builds an auxiliary system for each parameter.
 
 ### 5.1 Six states per parameter
 
@@ -197,7 +197,7 @@ $$
 
 Here $d$ counts the output channels used in this update. In Section 2, the observed-channel method selects channel 2 alone, producing an $18\times1$ vector. The all-channel method produces an $18\times3$ matrix.
 
-**The auxiliary system and KF carry their states forward separately.** The [main model](../iteration_RGIA_NUSM_p.m#L99) can start from a KF-corrected state. The [auxiliary model](../iteration_RGIA_NUSM_p.m#L124) starts from its own previous endpoint. Interpreting these block derivatives as the exact gradient of the entire closed-loop prediction requires accounting for parameter changes, state corrections, and model fallback across intervals.
+**The auxiliary system and KF carry their states forward separately.** The [main model](../src_matlab/iteration_RGIA_NUSM_p.m#L99) can start from a KF-corrected state. The [auxiliary model](../src_matlab/iteration_RGIA_NUSM_p.m#L124) starts from its own previous endpoint. Interpreting these block derivatives as the exact gradient of the entire closed-loop prediction requires accounting for parameter changes, state corrections, and model fallback across intervals.
 
 ## 6. How missing observations affect the parameter update
 
@@ -205,7 +205,7 @@ Here $d$ counts the output channels used in this update. In Section 2, the obser
 
 Form $M_k$ by selecting the rows of the identity matrix that correspond to observed channels. When only channel 2 is observed, $M_k=[0\;1\;0]$. The difference $\delta=y_2-\hat y_2$ between its measurement and prediction is the innovation.
 
-| Quantity | [Observed channels only](../iteration_RGIA_NUSM_p.m#L132) | [All channels](../iteration_RGIA_NUSM.m#L128) |
+| Quantity | [Observed channels only](../src_matlab/iteration_RGIA_NUSM_p.m#L132) | [All channels](../src_matlab/iteration_RGIA_NUSM.m#L128) |
 | --- | --- | --- |
 | Innovation $e_k$ | Scalar $\delta$ | Column vector $[0,\delta,0]^\mathsf{T}$ |
 | Observation matrix $H_k$ | $M_k C$ | $C$ |
@@ -224,7 +224,7 @@ When only channel 2 is observed, the first method leaves the variances of channe
 
 ### 6.2 From innovation to parameter correction
 
-The parameter covariance $P$ starts at $0.01I_{18}$ and `Sigma_y` starts at $0.01I_3$. The symbol $^\dagger$ denotes `pinv`. The [symmetrization function](../assure_symmetry.m) computes $\operatorname{sym}(Z)=(Z+Z^\mathsf{T})/2$.
+The parameter covariance $P$ starts at $0.01I_{18}$ and `Sigma_y` starts at $0.01I_3$. The symbol $^\dagger$ denotes `pinv`. The [symmetrization function](../src_matlab/assure_symmetry.m) computes $\operatorname{sym}(Z)=(Z+Z^\mathsf{T})/2$.
 
 $$
 \begin{aligned}
@@ -249,7 +249,7 @@ This answers the opening question. Each gain component sets the direction and si
 
 The parameter gain $K_k$ updates 18 parameters. The state gain $G_k$ updates three states. Both use the same innovation and updated $R_k$, with separate covariances `P` and `Px`.
 
-The [state correction step](../iteration_RGIA_NUSM_p.m#L205) computes the transition matrix using the actual observation interval. The state covariance $P^x$ starts at $0.01I_3$. The algorithm adds a fixed $Q=0.05I_3$ once per observation interval.
+The [state correction step](../src_matlab/iteration_RGIA_NUSM_p.m#L205) computes the transition matrix using the actual observation interval. The state covariance $P^x$ starts at $0.01I_3$. The algorithm adds a fixed $Q=0.05I_3$ once per observation interval.
 
 $$
 \begin{aligned}
@@ -274,7 +274,7 @@ Choose one run before inspecting the workspace. The examples below use run 1. Th
 | How much did the KF change the state? | `x_hats1(k,:) - x_preds1(k,:)` | Correction at the same instant. Meaningful only with KF enabled. |
 | How did the parameters change? | `Theta_matrix1`, size $M\times18$ | The first nine columns encode A and the last nine encode B. |
 | How close is the recursive estimate to the true state? | `X(idx_y_seq,:) - x_hats1` | Align the fast-grid reference with the update sequence first. |
-| Does the final model reproduce the outputs? | `lsim` in [plot_figures.m](../plot_figures.m#L12) | This simulates the entire input with the final model. Evaluate it separately from online predictions. |
+| Does the final model reproduce the outputs? | `lsim` in [plot_figures.m](../src_matlab/plot_figures.m#L12) | This simulates the entire input with the final model. Evaluate it separately from online predictions. |
 | What are the poles of the returned model? | `pole(identmodel1)` | The plot shows only the real parts of poles derived from the parameter history. |
 
 Compare the last parameter row with the returned model using the following code.
@@ -287,11 +287,11 @@ gap_A = norm(A_last - identmodel1.A, 'fro')
 gap_B = norm(B_last - identmodel1.B, 'fro')
 ```
 
-[At the end of the loop](../iteration_RGIA_NUSM_p.m#L266), the code rebuilds only B from the last row. A retains the matrix used for the last prediction, so `gap_A` can be nonzero. Specify which matrices you use when reporting performance.
+[At the end of the loop](../src_matlab/iteration_RGIA_NUSM_p.m#L266), the code rebuilds only B from the last row. A retains the matrix used for the last prediction, so `gap_A` can be nonzero. Specify which matrices you use when reporting performance.
 
 ### Interpreting the results
 
-- **Error metrics.** The loop logs `sqrt(J/sample_count)`, the root mean square of observed innovations over a reporting interval. In the [plotting script](../plot_figures.m#L20), `std_y`, `std_iter_x`, and `std_x` use $\sqrt{\lVert E\rVert_F/n}$. The standard RMSE for the same $n$ valid residuals is $\lVert E\rVert_F/\sqrt n$.
+- **Error metrics.** The loop logs `sqrt(J/sample_count)`, the root mean square of observed innovations over a reporting interval. In the [plotting script](../src_matlab/plot_figures.m#L20), `std_y`, `std_iter_x`, and `std_x` use $\sqrt{\lVert E\rVert_F/n}$. The standard RMSE for the same $n$ valid residuals is $\lVert E\rVert_F/\sqrt n$.
 - **Noise assumptions.** The simulation injects process noise with variance $0.05^2$ at each fast step. The KF adds a fixed $Q$ per observation interval. Record both the magnitudes and the time scales when reproducing a run.
 - **Saving results.** Unnumbered variables refer to run 4 when the script finishes. Figure filenames encode only the sampling mode and KF setting. Runs 3 and 4 overwrite the figures from runs 1 and 2, respectively. See the [README](../README.en.md#interpreting-the-four-experiments) for instructions on keeping all figures.
 
