@@ -1,5 +1,7 @@
 # RGIA_NUSM
 
+**简体中文** · [English](README.en.md)
+
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
 非均匀采样多速率系统（NUSM）的随机递推辨识实验。项目用 MATLAB 仿真一个三阶、三输入、三输出的连续时间线性系统，在输入按固定快周期采集、输出仅部分通道可观测的条件下，递推估计状态矩阵 `A` 和输入矩阵 `B`。
@@ -120,7 +122,7 @@ modelPoles = pole(identmodel1)
 
 ## 论文引用
 
-If you use this code, its implementation of the algorithm, or the experimental results in your research, please cite the following paper.
+如果您在研究中使用了本项目的代码、算法实现或实验结果，请引用以下论文。
 
 Ni, Boyi & Xiao, Deyun (2009). A recursive identification method for non-uniformly sampled systems. *Acta Automatica Sinica*, *35*(12), 1520–1527.
 
@@ -138,4 +140,4 @@ Ni, Boyi & Xiao, Deyun (2009). A recursive identification method for non-uniform
 
 ## 许可证
 
-本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，包含适用对象限制和再分发条件，详见仓库内的许可证全文。
+本项目采用 [MITNC-1.0 许可证](LICENSE)，包含适用对象限制和再分发条件，详见仓库内的许可证全文。
