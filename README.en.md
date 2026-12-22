@@ -10,6 +10,8 @@ The main script runs four experiments on the same dataset. They compare two ways
 
 If you use the code, algorithm implementation, or experimental results in your research, please [cite the paper](#citation).
 
+The [code walkthrough](docs/algorithm.en.md) explains how the algorithm aligns samples, updates parameters, and applies Kalman filtering.
+
 ## Quick start
 
 You need MATLAB and Control System Toolbox for `ss`, `pole`, and `lsim`. Set MATLAB’s current folder to the repository root and check that you can write to it. Save any workspace variables and figures you want to keep. The script starts with `clear` and `close all`.
